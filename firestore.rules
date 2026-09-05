@@ -1,0 +1,112 @@
+// ============================================
+// Firestore Security Rules — ChixMist Dashboard
+// ============================================
+// Deploy with: firebase deploy --only firestore:rules
+//
+// Role-based access:
+//   admin / bf_staff → full read/write
+//   driver → read only own assigned truck's data
+// ============================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper: check if user is authenticated
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    // Helper: get user's role
+    function getRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    // Helper: check if admin or bf_staff
+    function isAdmin() {
+      return isAuth() && (getRole() == 'admin' || getRole() == 'bf_staff');
+    }
+
+    // Helper: check if driver
+    function isDriver() {
+      return isAuth() && getRole() == 'driver';
+    }
+
+    // Users collection
+    match /users/{userId} {
+      allow read: if isAuth() && (isAdmin() || request.auth.uid == userId);
+      allow create: if isAdmin();
+      allow update: if isAdmin() || request.auth.uid == userId;
+      allow delete: if isAdmin();
+    }
+
+    // Trucks collection
+    match /trucks/{truckId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // Drivers collection
+    match /drivers/{driverId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // Sensors collection
+    match /sensors/{sensorId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // Sensor readings — driver can only read their assigned truck's data
+    match /sensor_readings/{readingId} {
+      allow read: if isAuth() && (
+        isAdmin() ||
+        (isDriver() && resource.data.truck_id in get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.assigned_truck_id)
+      );
+      allow create: if isAdmin(); // ESP32 writes via admin or service account
+      allow delete: if isAdmin();
+    }
+
+    // Trips
+    match /trips/{tripId} {
+      allow read: if isAuth() && (
+        isAdmin() ||
+        (isDriver() && resource.data.driver_id == request.auth.uid)
+      );
+      allow write: if isAdmin();
+    }
+
+    // Events
+    match /events/{eventId} {
+      allow read: if isAuth();
+      allow create: if isAdmin(); // System-generated
+      allow delete: if isAdmin();
+    }
+
+    // Warnings
+    match /warnings/{warningId} {
+      allow read: if isAuth() && (
+        isAdmin() ||
+        (isDriver() && resource.data.truck_id in get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.assigned_truck_id)
+      );
+      allow create: if isAdmin(); // System-generated
+      allow update: if isAdmin(); // For acknowledge
+      allow delete: if isAdmin();
+    }
+
+    // Settings (thresholds config)
+    match /settings/{settingId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // Offline queue — ESP32 concern, not frontend
+    match /offline_queue/{queueId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin(); // Service account for ESP32 sync
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+  }
+}
