@@ -1,20 +1,18 @@
 import { useState, useEffect } from 'react'
 import { collection, query, orderBy, onSnapshot, where } from 'firebase/firestore'
 import { db } from '../firebase'
-import { useToast } from '../components/ui/Toast'
 import StatusBadge from '../components/ui/StatusBadge'
 import TopBar from '../components/layout/TopBar'
 import { useTruck } from '../contexts/TruckContext'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { formatTime, toDate } from '../utils/helpers'
+import ExportMenu from '../components/ui/ExportMenu'
 
 export default function Alerts() {
   const { truck, primaryTruckId } = useTruck()
   const [warnings, setWarnings] = useState([])
   const [events, setEvents] = useState([])
   const [filterLevel, setFilterLevel] = useState('')
-  const [thresholds, setThresholds] = useState({ thi: 75, water: 20, email: '' })
-  const toast = useToast()
 
   useEffect(() => {
     let q = query(collection(db, 'warnings'), orderBy('timestamp', 'desc'))
@@ -48,9 +46,14 @@ export default function Alerts() {
   }
   const chartData = Object.entries(chartBuckets).map(([time, count]) => ({ time, alerts: count })).sort((a, b) => parseInt(a.time) - parseInt(b.time))
 
-  function handleSaveThresholds() {
-    toast.success('Thresholds saved')
-  }
+  const exportRows = filtered.map(a => ({
+    'Level': a.level || '',
+    'Type': a.type || 'Warning',
+    'Details': a._src === 'warning'
+      ? `Zones: ${(a.zones_affected || []).join(', ')}${a.percentage != null ? ` · ${a.percentage}%` : ''}`
+      : `Duration: ${a.duration_seconds || 0}s`,
+    'Date': formatTime(a.timestamp),
+  }))
 
   return (
     <>
@@ -67,7 +70,7 @@ export default function Alerts() {
           </div>
           <div className="ml-auto flex gap-2">
             <button className="border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-2 text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800">Mark All as Read</button>
-            <button className="border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-2 text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800">Export Data</button>
+            <ExportMenu rows={exportRows} filename="alerts" title="Alerts" subtitle={`${truck?.plate_number || 'All trucks'} · Generated ${new Date().toLocaleString()}`} />
           </div>
         </div>
 
@@ -131,28 +134,6 @@ export default function Alerts() {
             </ResponsiveContainer>
             <h4 className="text-xs font-semibold text-gray-600 dark:text-gray-300 mt-4 mb-2">Alerts This Period</h4>
             <p className="text-xs text-gray-500 dark:text-gray-400">{allAlerts.length} total alerts</p>
-          </div>
-        </div>
-
-        {/* Thresholds */}
-        <div className="bg-white dark:bg-[#1F2937] border border-gray-200 dark:border-gray-700 rounded-xl p-5 shadow-sm">
-          <h3 className="text-sm font-semibold mb-4 dark:text-white">Alert Thresholds</h3>
-          <div className="flex flex-wrap items-end gap-6">
-            <div>
-              <label className="text-sm font-medium text-gray-600 dark:text-gray-300">THI Threshold</label>
-              <input type="number" value={thresholds.thi} onChange={e => setThresholds({ ...thresholds, thi: +e.target.value })} className="block w-24 mt-1 px-3 py-2 border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-lg text-sm" />
-              <span className="text-xs text-gray-400 dark:text-gray-500">alerts trigger above this value</span>
-            </div>
-            <div>
-              <label className="text-sm font-medium text-gray-600 dark:text-gray-300">Low Water Level</label>
-              <input type="number" value={thresholds.water} onChange={e => setThresholds({ ...thresholds, water: +e.target.value })} className="block w-24 mt-1 px-3 py-2 border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-lg text-sm" />
-              <span className="text-xs text-gray-400 dark:text-gray-500">% alerts trigger below warning level</span>
-            </div>
-            <div>
-              <label className="text-sm font-medium text-gray-600 dark:text-gray-300">Notification Recipients</label>
-              <input type="email" value={thresholds.email} onChange={e => setThresholds({ ...thresholds, email: e.target.value })} className="block w-64 mt-1 px-3 py-2 border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-lg text-sm" placeholder="admin@chixmist.com" />
-            </div>
-            <button onClick={handleSaveThresholds} className="bg-primary-900 text-white px-5 py-2 rounded-lg text-sm font-semibold hover:bg-primary-800 transition-colors">Save</button>
           </div>
         </div>
       </div>

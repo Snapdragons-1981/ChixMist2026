@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { collection, query, onSnapshot, where, addDoc, updateDoc, doc, serverTimestamp } from 'firebase/firestore'
 import { db } from '../firebase'
@@ -32,10 +32,11 @@ export default function Settings() {
   const [trucks, setTrucks] = useState([])
   const [prefs, setPrefs] = useState({ units: 'celsius', language: 'en', notifications: true })
   const [thresholds, setThresholds] = useState({ thi: 75, water: 20 })
-  const [profile, setProfile] = useState({ name: '', address: '', age: '', contact: '' })
+  const [profile, setProfile] = useState({ name: '', address: '', age: '', contact: '', photoUrl: '' })
   const [showTruckModal, setShowTruckModal] = useState(false)
   const [editingTruck, setEditingTruck] = useState(false)
   const [truckForm, setTruckForm] = useState({ plate_number: '', name: '', capacity: '', type: '' })
+  const fileInputRef = useRef(null)
 
   useEffect(() => {
     const unsubT = onSnapshot(query(collection(db, 'trucks'), where('deleted', '==', false)), (s) => setTrucks(s.docs.map(d => ({ id: d.id, ...d.data() }))))
@@ -49,9 +50,41 @@ export default function Settings() {
         address: userProfile.address || '',
         age: userProfile.age || '',
         contact: userProfile.contact_number || '',
+        photoUrl: userProfile.photoUrl || '',
       })
     }
   }, [userProfile])
+
+  function handlePhotoChange(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    // Validate it's an image and reasonably small
+    if (!file.type.startsWith('image/')) { toast.error('Please choose an image file'); return }
+    const reader = new FileReader()
+    reader.onload = async () => {
+      const dataUrl = await resizeImage(reader.result, 256)
+      setProfile({ ...profile, photoUrl: dataUrl })
+    }
+    reader.readAsDataURL(file)
+    e.target.value = ''
+  }
+
+  function resizeImage(src, maxSize) {
+    return new Promise((resolve) => {
+      const img = new Image()
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.round(img.width * scale)
+        canvas.height = Math.round(img.height * scale)
+        const ctx = canvas.getContext('2d')
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        resolve(canvas.toDataURL('image/jpeg', 0.85))
+      }
+      img.onerror = () => resolve('')
+      img.src = src
+    })
+  }
 
   function startEditTruck() {
     setTruckForm({
@@ -128,6 +161,7 @@ export default function Settings() {
           address: profile.address,
           age: parseInt(profile.age) || 0,
           contact_number: profile.contact,
+          photoUrl: profile.photoUrl || '',
           updated_at: serverTimestamp(),
         })
       }
@@ -203,10 +237,26 @@ export default function Settings() {
               <h3 className="text-sm font-semibold mb-4 dark:text-white">Account</h3>
               <div className="flex gap-6">
                 <div className="flex flex-col items-center gap-2">
-                  <div className="w-20 h-20 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center">
-                    <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#9CA3AF" strokeWidth="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                  </div>
-                  <button className="text-xs text-gray-500 dark:text-gray-400 underline">Change Photo</button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    title="Change profile picture"
+                    className="relative w-20 h-20 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center overflow-hidden hover:opacity-90 transition-opacity"
+                  >
+                    {profile.photoUrl ? (
+                      <img src={profile.photoUrl} alt="Profile" className="w-full h-full object-cover" />
+                    ) : (
+                      <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#9CA3AF" strokeWidth="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    )}
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handlePhotoChange}
+                  />
+                  <button type="button" onClick={() => fileInputRef.current?.click()} className="text-xs text-gray-500 dark:text-gray-400 underline">Change Photo</button>
                 </div>
                 <div className="flex-1 space-y-3">
                   <div>

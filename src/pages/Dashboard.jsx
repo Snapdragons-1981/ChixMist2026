@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { classifyTHI } from '../utils/thi'
 import { timeAgo, toDate } from '../utils/helpers'
 import KPICard from '../components/ui/KPICard'
@@ -56,7 +57,14 @@ export default function Dashboard() {
 
   if (!truck) {
     return (
-      <div className="p-6">
+      <div className="p-6 space-y-6">
+        <Link
+          to="/trips"
+          className="inline-flex items-center gap-3 bg-white dark:bg-[#1F2937] border border-gray-200 dark:border-gray-700 rounded-xl px-5 py-3.5 shadow-sm hover:border-primary-800 hover:shadow-md transition-all"
+        >
+          <span className="text-2xl">🗺️</span>
+          <span className="text-sm font-semibold dark:text-white">Trips</span>
+        </Link>
         <div className="bg-white dark:bg-[#1F2937] border border-gray-200 dark:border-gray-700 rounded-xl p-10 text-center">
           <p className="text-4xl mb-3">🚚</p>
           <h3 className="text-base font-semibold mb-1">No truck configured yet</h3>
@@ -69,6 +77,20 @@ export default function Dashboard() {
 
   return (
     <div className="p-6 space-y-6">
+      {/* Quick navigation */}
+      <div className="flex flex-wrap gap-3">
+        <Link
+          to="/trips"
+          className="group flex items-center gap-3 bg-white dark:bg-[#1F2937] border border-gray-200 dark:border-gray-700 rounded-xl px-5 py-3.5 shadow-sm hover:border-primary-800 hover:shadow-md transition-all"
+        >
+          <span className="text-2xl">🗺️</span>
+          <span className="text-left">
+            <span className="block text-sm font-semibold dark:text-white group-hover:text-primary-900 dark:group-hover:text-primary-400">Trips</span>
+            <span className="block text-xs text-gray-400 dark:text-gray-500">Manage &amp; export trips</span>
+          </span>
+        </Link>
+      </div>
+
       {/* Truck header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

@@ -113,6 +113,9 @@ function generateWarnings() {
 function generateTrips() {
   const trips = []
   const statuses = ['active', 'completed', 'completed', 'completed', 'idle']
+  const farm = ['Farm A', 'Farm B', 'Farm C', 'Farm D']
+  const destination = ['Processing Plant', 'Market', 'Slaughterhouse']
+  const origin = ['Hatchery', 'Grow-out Farm', 'Farm B', '']
   const now = Date.now()
   for (let i = 0; i < 8; i++) {
     const truck = TRUCKS[i % TRUCKS.length]
@@ -126,6 +129,11 @@ function generateTrips() {
       chicken_count: Math.floor(randomBetween(500, 2000)),
       departure_weight: Math.round(randomBetween(1000, 3000)),
       arrival_weight: Math.round(randomBetween(900, 2800)),
+      farm_start: farm[i % farm.length],
+      destination: destination[i % destination.length],
+      previous_origin: origin[i % origin.length],
+      created_by: 'admin-001',
+      created_by_name: 'Ronaldo Palos',
       status: statuses[i % statuses.length],
       offline_data_synced: true,
     })
@@ -217,6 +225,11 @@ async function seed() {
       chicken_count: t.chicken_count,
       departure_weight: t.departure_weight,
       arrival_weight: t.arrival_weight,
+      farm_start: t.farm_start,
+      destination: t.destination,
+      previous_origin: t.previous_origin,
+      created_by: t.created_by,
+      created_by_name: t.created_by_name,
       status: t.status,
       offline_data_synced: t.offline_data_synced,
       created_at: serverTimestamp(),
