@@ -19,7 +19,6 @@ const EMPTY_FORM = {
   arrival_weight: '',
   farm_start: '',
   destination: '',
-  previous_origin: '',
   status: 'active',
 }
 
@@ -74,7 +73,6 @@ export default function Trips() {
       arrival_weight: trip.arrival_weight ?? '',
       farm_start: trip.farm_start || '',
       destination: trip.destination || '',
-      previous_origin: trip.previous_origin || '',
       status: trip.status || 'active',
     })
     setShowModal(true)
@@ -98,7 +96,6 @@ export default function Trips() {
       arrival_weight: parseFloat(form.arrival_weight) || 0,
       farm_start: form.farm_start || '',
       destination: form.destination || '',
-      previous_origin: form.previous_origin || '',
       status: form.status,
       updated_at: serverTimestamp(),
     }
@@ -129,7 +126,7 @@ export default function Trips() {
   const columns = [
     { key: 'start_time', label: 'Start Time', render: (v) => formatDateTime(v) },
     { key: 'end_time', label: 'End Time', render: (v) => formatDateTime(v) },
-    { key: 'farm_start', label: 'Farm / Start', render: (v) => v || '—' },
+    { key: 'farm_start', label: 'Departure Point', render: (v) => v || '—' },
     { key: 'destination', label: 'Destination', render: (v) => v || '—' },
     { key: 'chicken_count', label: 'Number of Chickens', render: (v) => v || '—' },
     { key: 'departure_weight', label: 'Dep. Weight', render: (v) => v ? `${v} kg` : '—' },
@@ -141,9 +138,8 @@ export default function Trips() {
   const exportRows = filtered.map(t => ({
     'Start Time': formatDateTime(t.start_time),
     'End Time': formatDateTime(t.end_time),
-    'Farm / Starting Location': t.farm_start || '',
+    'Departure Point': t.farm_start || '',
     'Destination': t.destination || '',
-    'Previous / Origin Location': t.previous_origin || '',
     'Number of Chickens': t.chicken_count ?? '',
     'Departure Weight (kg)': t.departure_weight ?? '',
     'Arrival Weight (kg)': t.arrival_weight ?? '',
@@ -225,16 +221,12 @@ export default function Trips() {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Farm / Starting Location</label>
+              <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Departure Point</label>
               <input type="text" value={form.farm_start} onChange={e => setForm({ ...form, farm_start: e.target.value })} className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-lg text-sm" placeholder="e.g. Farm A" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Where to Go / Destination</label>
+              <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Destination</label>
               <input type="text" value={form.destination} onChange={e => setForm({ ...form, destination: e.target.value })} className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-lg text-sm" placeholder="e.g. Processing Plant" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Previous / Origin Location</label>
-              <input type="text" value={form.previous_origin} onChange={e => setForm({ ...form, previous_origin: e.target.value })} className="w-full px-3 py-2.5 border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-lg text-sm" placeholder="e.g. Farm B" />
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div>
@@ -292,18 +284,14 @@ export default function Trips() {
               </div>
               <div className="border-t border-gray-100 dark:border-gray-800 pt-3">
                 <p className="text-xs text-gray-400 uppercase mb-2">Location</p>
-                <div className="grid grid-cols-3 gap-3 text-sm">
+                <div className="grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <p className="text-xs text-gray-400 uppercase mb-1">Farm / Start</p>
+                    <p className="text-xs text-gray-400 uppercase mb-1">Departure Point</p>
                     <p className="text-gray-700 dark:text-gray-300">{viewing.farm_start || '—'}</p>
                   </div>
                   <div>
                     <p className="text-xs text-gray-400 uppercase mb-1">Destination</p>
                     <p className="text-gray-700 dark:text-gray-300">{viewing.destination || '—'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-400 uppercase mb-1">Previous / Origin</p>
-                    <p className="text-gray-700 dark:text-gray-300">{viewing.previous_origin || '—'}</p>
                   </div>
                 </div>
               </div>
