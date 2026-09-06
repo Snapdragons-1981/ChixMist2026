@@ -1,16 +1,15 @@
-// THI Calculation — Section 3.2.3
-// THI = (1.8 * temp + 32) - ((0.55 - 0.0055 * humidity) * (1.8 * temp - 26.8))
+// THI Calculation
+// THI = Tdb × [(0.31 − 0.31 × RH)(Tdb − 14.4)]
+// Tdb = dry-bulb temperature (°C)
+// RH  = relative humidity (fraction, 0–1)
 
 export function computeTHI(temp, humidity) {
-  return (1.8 * temp + 32) - ((0.55 - 0.0055 * humidity) * (1.8 * temp - 26.8))
+  const RH = humidity / 100
+  return temp * (0.31 - 0.31 * RH) * (temp - 14.4)
 }
 
 // Classification per Table 3 / Section 3.2.3
 // < 26 Optimal, 26-29 Caution, > 29 Extreme
-// NOTE: The Fahrenheit-equivalent formula above produces values in the ~65-90 range
-// for normal ambient poultry-transport conditions. The <26/26-29/>29 classification
-// reads like a Celsius-scale THI variant. Real computed values will likely always
-// land above 29 ("Extreme"). The thresholds are configurable via Settings for demo purposes.
 export function classifyTHI(thi) {
   if (thi < 26) return 'optimal'
   if (thi <= 29) return 'caution'

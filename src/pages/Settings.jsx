@@ -31,7 +31,6 @@ export default function Settings() {
   }
   const [trucks, setTrucks] = useState([])
   const [prefs, setPrefs] = useState({ units: 'celsius', language: 'en', notifications: true })
-  const [thresholds, setThresholds] = useState({ thi: 75, water: 20 })
   const [profile, setProfile] = useState({ name: '', address: '', age: '', contact: '', photoUrl: '' })
   const [showTruckModal, setShowTruckModal] = useState(false)
   const [editingTruck, setEditingTruck] = useState(false)
@@ -147,8 +146,6 @@ export default function Settings() {
   async function handleSave() {
     try {
       await addDoc(collection(db, 'settings'), {
-        thiThreshold: thresholds.thi,
-        lowWaterThreshold: thresholds.water,
         units: prefs.units,
         language: prefs.language,
         notifications: prefs.notifications,
@@ -211,23 +208,6 @@ export default function Settings() {
                 <div className="flex items-center justify-between">
                   <label className="text-sm text-gray-600 dark:text-gray-300">Push Notifications</label>
                   <ToggleSwitch checked={prefs.notifications} onChange={v => setPrefs({ ...prefs, notifications: v })} />
-                </div>
-              </div>
-            </div>
-
-            {/* Alert Thresholds */}
-            <div className="bg-white dark:bg-[#1F2937] border border-gray-200 dark:border-gray-700 rounded-xl p-5 shadow-sm">
-              <h3 className="text-sm font-semibold mb-4 dark:text-white">Alert Thresholds</h3>
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <label className="text-sm text-gray-600 dark:text-gray-300 w-32">THI Threshold</label>
-                  <input type="number" value={thresholds.thi} onChange={e => setThresholds({ ...thresholds, thi: +e.target.value })} className="w-24 px-3 py-2 border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-lg text-sm" />
-                  <span className="text-xs text-gray-400 dark:text-gray-500">alerts trigger above this value</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <label className="text-sm text-gray-600 dark:text-gray-300 w-32">Low Water Level</label>
-                  <input type="number" value={thresholds.water} onChange={e => setThresholds({ ...thresholds, water: +e.target.value })} className="w-24 px-3 py-2 border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-lg text-sm" />
-                  <span className="text-xs text-gray-400 dark:text-gray-500">% alerts trigger below warning level</span>
                 </div>
               </div>
             </div>
