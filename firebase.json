@@ -1,0 +1,6 @@
+{
+  "project": "chixmist",
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}
