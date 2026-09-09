@@ -1,0 +1,468 @@
+================================================================================
+CHIXMIST — ENVIRONMENTAL & THI MONITORING DASHBOARD
+DETAILED PROJECT OVERVIEW v1.0
+================================================================================
+
+Table of Contents
+-----------------
+1.  Project Summary
+2.  Technology Stack
+3.  Project Directory Structure
+4.  System Architecture / Data Flow
+5.  Database (Firestore) Collections & Data Schemas
+6.  Application Pages / Features
+7.  State Management & Contexts
+8.  Environment Variables
+9.  Firebase Security Rules Summary
+10. Reusable UI Components
+11. Utilities & Calculations
+12. Seed Data Script
+13. Deployment (GitHub + Vercel)
+14. Important Setup Notes & Known Limitations
+15. How to Run Locally
+
+================================================================================
+1. PROJECT SUMMARY
+================================================================================
+
+ChixMist is a real-time web dashboard for monitoring the temperature-humidity
+index (THI) inside poultry transport trucks/vehicles. The system is designed to
+work together with IoT sensor hardware (an ESP32-based device) that measures
+temperature and humidity across up to 4 zones per truck.
+
+The dashboard provides:
+  - Real-time THI, temperature, and humidity monitoring
+  - Heat-stress classification (Optimal / Caution / Extreme)
+  - Alert/warning feed with analytics
+  - Trip recording and management
+  - Driver management and assignment
+  - Truck fleet management and settings
+  - Role-based access (admin/bf_staff, driver)
+  - Dark/light theme support
+
+Target users: poultry farm transport staff, fleet managers, and admins.
+
+================================================================================
+2. TECHNOLOGY STACK
+================================================================================
+
+FRONTEND
+  - Language ............ JavaScript (ES Modules)
+  - JSX ................. React 18.3.1 (component-based UI)
+  - Build tool .......... Vite 5.4.x (fast dev + production bundler)
+  - Styling ............. Tailwind CSS 3.4.4 (utility-first CSS)
+  - Routing ............. react-router-dom 6.23.1 (client-side routing, SPA)
+  - Charts .............. Recharts 2.12.7 (line + bar charts)
+  - MD5 (hash) .......... none
+
+BACKEND / CLOUD (Serverless)
+  - Platform ............ Google Firebase
+  - Database ............ Firestore (NoSQL document database) + IndexedDB (browser
+                         offline cache via enableIndexedDbPersistence)
+  - Authentication ...... Firebase Authentication (email/password)
+  - Rules ................ firestore.rules (server-side access control)
+  - (Note: The ESP32 IoT hardware is expected to write sensor data to Firestore;
+     see Section 4 for the full IoT data flow.)
+
+NODE DEPENDENCIES (package.json, v1.0.0)
+  - dependencies:
+      firebase            ^10.12.2
+      react               ^18.3.1
+      react-dom           ^18.3.1
+      react-router-dom    ^6.23.1
+      recharts            ^2.12.7
+  - devDependencies:
+      @types/react        ^18.3.3
+      @vitejs/plugin-react ^4.3.1
+      autoprefixer        ^10.4.19
+      postcss             ^8.4.38
+      tailwindcss         ^3.4.4
+      vite                ^5.3.1
+
+SCRIPTS
+  - npm run dev      -> start Vite dev server (local development)
+  - npm run build    -> build production bundle into /dist
+  - npm run preview  -> preview the production build locally
+  - npm run seed     -> seed Firestore with demo data (scripts/seed.mjs)
+
+================================================================================
+3. PROJECT DIRECTORY STRUCTURE
+================================================================================
+
+chixmist-react/
+|
+|-- .env                     # REAL Firebase config (DO NOT commit - gitignored)
+|-- .env.example             # Template for Firebase env variables
+|-- .gitignore               # Ignores node_modules, dist, .env, .env.local
+|-- devlog.txt               # Dev server notes/log
+|-- firestore.rules          # Firebase security rules (access control)
+|-- index.html               # SPA HTML entry (root #root div)
+|-- package.json             # Dependencies + scripts
+|-- package-lock.json        # Locked dependency versions
+|-- postcss.config.js        # PostCSS config (Tailwind + autoprefixer)
+|-- tailwind.config.js       # Tailwind theme/colors/content config
+|-- vercel.json              # Vercel SPA rewrites (all routes -> index.html)
+|-- vite.config.js           # Vite + React plugin config
+|-- vite-server.log          # Vite server log
+|
+|-- dist/                    # Production build output (gitignored)
+|-- node_modules/            # Installed dependencies (gitignored)
+|-- public/                  # Static public assets (currently empty)
+|
+|-- scripts/
+|   \-- seed.mjs             # Seeds Firestore with demo trucks/drivers/trips
+|
+\-- src/
+    |-- main.jsx                 # App entry, providers, ErrorBoundary wiring
+    |-- App.jsx                  # Route definitions
+    |-- firebase.js              # Firebase init (config + db + auth + offline)
+    |-- index.css                # Tailwind directives + global styles
+    |
+    |-- components/
+    |   |-- ErrorBoundary.jsx    # Catches render errors, prevents white screen
+    |   |-- layout/
+    |   |   |-- Layout.jsx       # Auth guard + sidebar + main wrapper
+    |   |   |-- Sidebar.jsx      # Navigation menu + logout
+    |   |   \-- TopBar.jsx       # Page header, user name, theme toggle
+    |   \-- ui/
+    |       |-- DataTable.jsx    # Generic sortable-style table
+    |       |-- KPICard.jsx      # KPI metric card
+    |       |-- Modal.jsx        # Reusable modal dialog
+    |       |-- StatusBadge.jsx  # Colored status pill
+    |       |-- ToggleSwitch.jsx # Toggle/switch control
+    |       \-- Toast.jsx        # Toast notification provider + hook
+    |
+    |-- contexts/
+    |   |-- AuthContext.jsx      # Authentication, role, user profile
+    |   |-- ThemeContext.jsx     # Dark/light theme (persisted in localStorage)
+    |   \-- TruckContext.jsx     # Real-time trucks/drivers/readings data
+    |
+    |-- hooks/
+    |   \-- useFirestore.js      # Generic live Firestore hooks (collection/doc)
+    |
+    |-- pages/
+    |   |-- Dashboard.jsx         # Overview KPIs, chart, sensor table
+    |   |-- FleetMonitoring.jsx   # THI monitoring, misting status, chart/table
+    |   |-- Alerts.jsx            # Warning/event feed, filters, analytics, thresholds
+    |   |-- Trips.jsx             # Trip list, KPI counts, Add Trip modal
+    |   |-- Drivers.jsx           # Driver card, edit/add form, on-trip status
+    |   |-- Settings.jsx          # Theme, preferences, thresholds, account, truck mgmt
+    |   \-- Login.jsx             # Email/password sign-in screen
+    |
+    \-- utils/
+        |-- helpers.js            # Date formatting, timeAgo, toDate (safe parsing)
+        \-- thi.js                # THI math + classification + zone status logic
+
+================================================================================
+4. SYSTEM ARCHITECTURE / DATA FLOW
+================================================================================
+
+IoT DEVICE (ESP32, theoretical/expected) -> CLOUD -> WEB DASHBOARD
+
+1. HARDWARE SIDE
+   - ESP32-based device per truck reads temperature + humidity from sensors
+     across 4 zones.
+   - Computes/appends THI readings and uploads them to Firestore in the
+     "sensor_readings" collection (fields below).
+   - Can also write warnings (THI threshold breaches) and events (misting
+     activation).
+   - Offline buffering concept: the ESP32 may store to SD card / offline_queue
+     collection and sync later (mirrors the IndexedDB persistence idea for the
+     browser).
+
+2. CLOUD SIDE (Firebase)
+   - Firestore holds trucks, drivers, sensors, sensor_readings, warnings,
+     events, trips, settings, users, offline_queue.
+   - Firebase Auth provides identity; firestore.rules enforce role-based access.
+
+3. DASHBOARD SIDE (This React app)
+   - Uses Firestore onSnapshot() real-time listeners (TruckContext, pages).
+   - Automatically updates the UI within <1s of new sensor data.
+   - Computes THI in the browser via utils/thi.js (device does NOT need to).
+   - The website is READ-ONLY with respect to sensor data; it never sends
+     commands to the hardware. Misting is executed by the ESP32, the dashboard
+     only displays the derived intervention status.
+
+NOTE: The website does NOT connect directly to the ESP32. All communication
+passes through Firebase Firestore.
+
+================================================================================
+5. DATABASE (FIRESTORE) COLLECTIONS & DATA SCHEMAS
+================================================================================
+
+Platform: Google Firestore (NoSQL, document store), project id = "chixmist".
+
+collection: users
+  Fields: username, first_name, last_name, contact_number, role
+          ('admin' | 'bf_staff' | 'driver'), created_at, updated_at, deleted
+  Keyed by Firebase Auth UID (important: doc id must equal the auth user's UID).
+
+collection: trucks
+  Fields: plate_number, name, assigned_sensors (array of sensor ids),
+          monitored (bool - single monitored truck), deleted (bool),
+          created_at, updated_at
+  Example id: TRK-0587
+
+collection: drivers
+  Fields: name, employee_id, assigned_truck_id, user_id, phone, address,
+          age, contact, id_no, email, deleted, created_at, updated_at
+  Example id: DRV-001
+
+collection: sensors
+  Fields: sensor_status ('active'), assigned_truck_id, zone (1-4),
+          installation_date, created_at, updated_at, deleted
+  Example id: TRK-0587-S1
+
+collection: sensor_readings   <-- MAIN IoT DATA STREAM
+  Fields: sensor_id, truck_id, zone (1-4), temp (C), humidity (%),
+          timestamp (Firestore Timestamp), created_at
+  The dashboard only displays readings from the last 24 hours. Each reading
+  requires a valid "timestamp" or it is skipped safely by the app.
+
+collection: warnings
+  Fields: trip_id, truck_id, sensor_id, level ('optimal'|'caution'|'extreme'),
+          zones_affected (array), percentage, timestamp, created_at
+
+collection: events
+  Fields: truck_id, type (e.g. 'misting_auto'), duration_seconds, timestamp
+
+collection: trips
+  Fields: truck_id, driver_id, start_time, end_time, chicken_count,
+          departure_weight (kg), arrival_weight (kg), status
+          ('active'|'completed'|'idle'), offline_data_synced (bool),
+          deleted, created_at, updated_at
+
+collection: settings
+  Fields: thiThreshold, lowWaterThreshold, units, language, notifications,
+          updated_at
+
+collection: offline_queue   (ESP32 sync concept)
+  Fields: configurable; reserved for ESP32 offline buffering.
+
+================================================================================
+6. APPLICATION PAGES / FEATURES
+================================================================================
+
+LOGIN (/login)
+  - Email/password sign-in via Firebase Auth.
+  - Redirects to "/" after successful login.
+
+DASHBOARD (/)
+  - Truck header + driver info + zones reporting
+  - KPI cards: Average THI, Temperature, Humidity
+  - THI classification legend
+  - THI Monitoring Over Time chart (switchable THI/Temp/Humidity, minute buckets)
+  - Sensor table per zone (StatusBadge, last updated)
+  - Empty state prompts user to add a truck in Settings.
+
+THI MONITORING (/fleet)
+  - Truck header + metric toggle (THI/Heat/Humidity)
+  - KPI cards: Average THI, Highest THI, Zones in caution/extreme
+  - THI classification info (Table 3 / Section 3.2.3) + formula
+  - Misting/Intervention auto-status (OFF/STANDBY/ACTIVE) based on avg THI
+  - THI monitoring chart + per-zone sensor table.
+
+ALERTS (/alerts)
+  - Filter pills: All / Critical / Warning / Info
+  - KPI counts: critical, warnings, info
+  - Alerts feed (warnings + events) with icons + badges
+  - Alert analytics bar chart (alerts per 3-hour bucket)
+  - Alert threshold inputs (THI, Low Water %, email recipient) - Save button.
+
+TRIPS (/trips)
+  - Trip list for the monitored truck (live Firestore listener)
+  - KPI counts: Trips today, In progress, Completed, Zones reporting
+  - Status filter dropdown
+  - Add New Trip modal (start/end time, chickens, dep/arr weight, status).
+
+DRIVERS (/drivers)
+  - Displays the driver assigned to the monitored truck
+  - Avatar initials, employee ID, status badge (On trip / At base)
+  - Details grid: address, contact, age, ID no., email, status
+  - Edit Driver / Add Driver form (saves to drivers collection).
+
+SETTINGS (/settings)
+  - Appearance: Dark mode toggle (persisted to localStorage 'chixmist-theme')
+  - Preferences: Temperature units, language, push notifications
+  - Alert Thresholds: THI threshold, low water level
+  - Account: photo, name, address, age, contact; Change Password hint;
+    Logout button (now functional)
+  - Monitored Truck card: view/edit/remove, add new truck
+    (setting a truck = sole monitored truck)
+  - Save Changes: writes settings + updates user profile.
+  - Add/Edit Truck modal (plate, name, capacity, type).
+
+================================================================================
+7. STATE MANAGEMENT & CONTEXTS
+================================================================================
+
+- AuthContext (src/contexts/AuthContext.jsx)
+    currentUser (Firebase user), userProfile (users doc), isAdmin, isDriver,
+    signIn, signUp, signOut, loading.
+
+- ThemeContext (src/contexts/ThemeContext.jsx)
+    dark boolean (persisted in localStorage), toggleTheme.
+    Adds/removes the "dark" class on <html> for Tailwind dark mode.
+
+- TruckContext (src/contexts/TruckContext.jsx)
+    Live listeners on: trucks, drivers, sensor_readings (last 24h).
+    Derives: monitored truck (trucks.find(monitored) || trucks[0]),
+    assigned driver, truckReadings, per-zone latest reading (zoneLatest),
+    zones, avgTHI, avgTemp, avgHum.
+
+- ToastProvider (src/components/ui/Toast.jsx)
+    useToast() -> { success, error, warning }; auto-dismisses after 3.5s.
+
+- React Router BrowserRouter provides client-side (SPA) routing.
+  Layout wraps all dashboard pages and redirects to /login when unauthenticated.
+
+================================================================================
+8. ENVIRONMENT VARIABLES
+================================================================================
+
+Stored in .env (gitignored). Template in .env.example.
+
+  VITE_FIREBASE_API_KEY
+  VITE_FIREBASE_AUTH_DOMAIN
+  VITE_FIREBASE_PROJECT_ID
+  VITE_FIREBASE_STORAGE_BUCKET
+  VITE_FIREBASE_MESSAGING_SENDER_ID
+  VITE_FIREBASE_APP_ID
+
+These are read in src/firebase.js via import.meta.env.VITE_* and are inlined
+into the bundle at build time. On Vercel, the same 6 variables must be set in
+Project -> Settings -> Environment Variables for Production builds.
+
+================================================================================
+9. FIREBASE SECURITY RULES SUMMARY (firestore.rules)
+================================================================================
+
+- Rules version 2, service cloud.firestore.
+- Helpers: isAuth(), getRole() (reads users/{request.auth.uid}),
+  isAdmin() (admin or bf_staff), isDriver().
+
+Access matrix (read/write):
+  users        : read if authed + admin or self; update by self/admin
+  trucks       : read if authed; write if admin
+  drivers      : read if authed; write if admin
+  sensors      : read if authed; write if admin
+  sensor_readings : read if authed (driver limited to assigned truck);
+                    create/delete only by admin (service account for ESP32)
+  trips        : read if authed (driver limited); write if admin
+  events       : read if authed; create/delete if admin
+  warnings     : read if authed (driver limited); create/update/delete admin
+  settings     : read if authed; write if admin
+  offline_queue: admin only
+
+NOTE: The ESP32 IoT device currently has no authentication path to write
+sensor_readings with these rules (admin-only). To enable real device ingest,
+either: (a) add a Firebase Cloud Function bridge (HTTPS post + API key), or
+(b) open a device role in the rules, or (c) use Firebase Realtime Database as
+the device ingest path and mirror into Firestore.
+
+================================================================================
+10. REUSABLE UI COMPONENTS (src/components)
+================================================================================
+
+- DataTable       : columns array + data rows; render functions per column
+- KPICard         : icon, label, value, sub, trend
+- StatusBadge     : status -> color mapping (optimal, caution, extreme, active,
+                    completed, inactive, idle, info, etc.)
+- ToggleSwitch    : controlled checkbox-styled switch
+- Modal           : overlay dialog (locks body scroll when open)
+- Toast           : ToastProvider + useToast hook (success/error/warning)
+- ErrorBoundary   : class component; shows "Try Again" UI instead of a blank
+                    white screen on unexpected render errors
+- Layout/Sidebar/TopBar : app shell with navigation and header
+
+================================================================================
+11. UTILITIES & CALCULATIONS (src/utils)
+================================================================================
+
+helpers.js
+  - toDate(ts)        : safe conversion (Timestamp/Date/string -> Date or null)
+  - formatDate / formatDateTime / formatTime / timeAgo
+  - classNames(...)   : joins truthy class strings
+
+thi.js
+  - computeTHI(temp, humidity)
+      THI = (1.8 * Tdb + 32) - ((0.55 - 0.0055 * RH) * (1.8 * Tdb - 26.8))
+  - classifyTHI(thi)  : <26 = optimal, 26-29 = caution, >29 = extreme
+  - computeZoneStatus(zones) : green (<25% zones exceed) / orange (~50%)
+                               / red (>=75%, triggers misting)
+  - getTHIColor(thi), getTHILabel(thi)
+
+================================================================================
+12. SEED DATA SCRIPT (scripts/seed.mjs)
+================================================================================
+
+Run with: npm run seed   (uses .env config from /scripts folder)
+
+Seeds (example/demo data):
+  - 5 trucks (TRK-0587..TRK-0789, TRK-0341) with assigned_sensors;
+    TRK-0587 is flagged monitored:true
+  - 5 drivers (DRV-001..DRV-005) assigned to trucks
+  - 20 sensors (4 per truck, zone 1-4)
+  - ~9,600 sensor_readings (4 zones x 480 readings over last 2 hours,
+    every 15 seconds, temp 25-38C, humidity 40-85%)
+  - 20 warnings (levels: optimal/caution/extreme)
+  - 8 trips (statuses: active/completed/idle)
+  - 1 users doc "admin-001" (role admin)
+
+LIMITATION: users/admin-001 is keyed by custom id, but the app looks up the
+users doc by the Firebase Auth UID, so a real Auth account must be created and
+its corresponding users/{uid} doc must exist with role=admin for admin features
+to pass the Firestore rules.
+
+================================================================================
+13. DEPLOYMENT (GITHUB + VERCEL)
+================================================================================
+
+GITHUB
+  - .gitignore excludes node_modules, dist, .env, .env.local (no secrets).
+  - git init / git add . / git commit -m "..." / git branch -M main
+  - git remote add origin <repo-url> / git push -u origin main
+  - Every push to main auto-triggers Vercel redeployment.
+
+VERCEL
+  - vercel.json contains a rewrite so all SPA routes serve index.html
+    ({"rewrites":[{"source":"/(.*)","destination":"/index.html"}]}).
+  - Auto-detects Vite; build = npm run build; output dir = dist.
+  - Must set the 6 VITE_FIREBASE_* environment variables for Production.
+  - Deploy URL example: https://chixmist.vercel.app
+
+================================================================================
+14. IMPORTANT SETUP NOTES & KNOWN LIMITATIONS
+================================================================================
+
+1. Admin login requires a Firebase Auth user whose id matches a users/{uid}
+   doc with role=admin (the seeded users/admin-001 doc alone is not enough).
+2. ESP32 IoT ingest is not yet wired into Firestore rules (admin-only writes).
+   A Cloud Function/auth bridge is needed for real device uploads.
+3. Firestore composite indexes may be required for some page queries
+   (e.g. trips: truck_id + created_at order; alerts: truck_id + timestamp).
+4. Multi-tab: enableIndexedDbPersistence fails when multiple tabs are open
+   (by design - IndexedDB lock); a console warning is expected.
+5. White-screen fix: timestamp crash sources are handled via toDate(); a global
+   ErrorBoundary prevents blank screens on any future render errors.
+6. The large JS bundle (~1.15 MB) is due to the Firebase SDK; code-splitting
+   could reduce initial load if needed.
+
+================================================================================
+15. HOW TO RUN LOCALLY
+================================================================================
+
+Prerequisites: Node.js (npm). Firebase project "chixmist" with Auth + Firestore
+enabled.
+
+1. Ensure .env contains the 6 VITE_FIREBASE_* variables (see Section 8).
+2. npm install
+3. npm run dev            -> Vite dev server (http://localhost:5173, or next
+                             available port if busy)
+4. npm run seed           -> (optional) load demo data into Firestore
+5. npm run build          -> production bundle in /dist
+6. npm run preview        -> preview production build
+
+================================================================================
+END OF DOCUMENT
+================================================================================

@@ -103,7 +103,7 @@ export default function FleetMonitoring() {
             THI serves as the primary basis for determining poultry heat-stress conditions during transportation.
           </p>
           <p className="text-xs text-gray-400 dark:text-gray-500 mb-3 font-mono">
-            THI = (1.8 × Tdb + 32) − [(0.55 − 0.0055 × RH) × (1.8 × Tdb − 26.8)]
+            THI = Tdb × [(0.31 − 0.31 × RH)(Tdb − 14.4)]
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
             <div className="flex items-start gap-2 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800">
