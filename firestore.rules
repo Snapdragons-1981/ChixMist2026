@@ -27,11 +27,6 @@ service cloud.firestore {
       return isAuth() && (getRole() == 'admin' || getRole() == 'bf_staff');
     }
 
-    // Helper: check if driver
-    function isDriver() {
-      return isAuth() && getRole() == 'driver';
-    }
-
     // Users collection
     match /users/{userId} {
       allow read: if isAuth() && (isAdmin() || request.auth.uid == userId);
@@ -58,24 +53,17 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Sensor readings — driver can only read their assigned truck's data
+    // Sensor readings — any authenticated user can read (driver may have no assigned truck yet)
     // ESP32 device creates via anonymous auth (any authenticated user can create)
     match /sensor_readings/{readingId} {
-      allow read: if isAuth() && (
-        isAdmin() ||
-        (isDriver() && resource.data.truck_id == get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.assigned_truck_id)
-      );
+      allow read: if isAuth();
       allow create: if isAuth(); // ESP32 uses anonymous auth to write sensor data
       allow delete: if isAdmin();
     }
 
     // Trips
     match /trips/{tripId} {
-      allow read: if isAuth() && (
-        isAdmin() ||
-        (isDriver() && resource.data.driver_id == request.auth.uid) ||
-        (isDriver() && resource.data.truck_id == get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.assigned_truck_id)
-      );
+      allow read: if isAuth();
       allow write: if isAdmin();
     }
 
@@ -88,10 +76,7 @@ service cloud.firestore {
 
     // Warnings
     match /warnings/{warningId} {
-      allow read: if isAuth() && (
-        isAdmin() ||
-        (isDriver() && resource.data.truck_id == get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.assigned_truck_id)
-      );
+      allow read: if isAuth();
       allow create: if isAdmin(); // System-generated
       allow update: if isAdmin(); // For acknowledge
       allow delete: if isAdmin();
