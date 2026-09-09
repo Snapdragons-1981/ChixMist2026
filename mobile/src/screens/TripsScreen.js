@@ -43,7 +43,8 @@ export default function TripsScreen() {
     let q = query(collection(db, 'trips'), orderBy('created_at', 'desc'));
     if (truck?.id) q = query(q, where('truck_id', '==', truck.id));
     const unsub = onSnapshot(q, (s) =>
-      setTrips(s.docs.map((d) => ({ id: d.id, ...d.data() })))
+      setTrips(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.warn('[trips] listener error:', err.code, err.message)
     );
     return () => unsub();
   }, [truck?.id]);

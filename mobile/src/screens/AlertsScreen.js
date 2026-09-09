@@ -34,10 +34,12 @@ export default function AlertsScreen() {
       qe = query(qe, where('truck_id', '==', primaryTruckId));
     }
     const unsubW = onSnapshot(qw, (s) =>
-      setWarnings(s.docs.map((d) => ({ id: d.id, ...d.data() })))
+      setWarnings(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.warn('[warnings] listener error:', err.code, err.message)
     );
     const unsubE = onSnapshot(qe, (s) =>
-      setEvents(s.docs.map((d) => ({ id: d.id, ...d.data() })))
+      setEvents(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.warn('[events] listener error:', err.code, err.message)
     );
     return () => {
       unsubW();

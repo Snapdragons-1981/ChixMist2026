@@ -21,12 +21,14 @@ export function TruckProvider({ children }) {
   useEffect(() => {
     const unsubTrucks = onSnapshot(
       query(collection(db, 'trucks'), where('deleted', '==', false)),
-      (snap) => setTrucks(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
+      (snap) => setTrucks(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.warn('[trucks] listener error:', err.code, err.message)
     );
 
     const unsubDrivers = onSnapshot(
       query(collection(db, 'drivers'), where('deleted', '==', false)),
-      (snap) => setDrivers(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
+      (snap) => setDrivers(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.warn('[drivers] listener error:', err.code, err.message)
     );
 
     const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
@@ -47,7 +49,8 @@ export function TruckProvider({ children }) {
             };
           })
         );
-      }
+      },
+      (err) => console.warn('[sensor_readings] listener error:', err.code, err.message)
     );
 
     return () => {
