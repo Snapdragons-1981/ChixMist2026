@@ -1,0 +1,764 @@
+================================================================================
+CHIXMIST — IOT CONNECTION GUIDE
+"Connecting the ESP32 sensor device to the Website + Mobile App"
+Version 1.0
+================================================================================
+
+This guide explains, step by step, how to connect the ChixMist IoT device
+(ESP32 with up to 8 SHT30/SHT31 temperature-humidity sensors connected through
+a TCA9548A I2C multiplexer) to the ChixMist system, so that live readings show
+up BOTH on the web dashboard (Vercel) AND in the driver mobile app (Expo Go).
+
+Everything communicates through Google Firebase Firestore. The website and the
+mobile app NEVER talk to the ESP32 directly — they listen to Firestore in
+real time, and the ESP32 writes to Firestore. This is why the same data appears
+in both apps automatically.
+
+----------------------------------------------------------------
+TABLE OF CONTENTS
+----------------------------------------------------------------
+1.  How everything fits together (architecture)
+2.  What you need (bill of materials — customizable)
+3.  Firebase one-time setup (enable Anonymous Auth)
+4.  Wiring diagram (ESP32 + TCA9548A + SHT30/SHT31)
+5.  Arduino IDE setup (boards + libraries)
+6.  Install the ESP32 sketch (full code)
+7.  Customizing the components
+      7.1  Add / remove sensors
+      7.2  Change zone numbers & sensor IDs
+      7.3  Change how often it reads (interval)
+      7.4  Add another truck (a second device)
+      7.5  Optional: publish warnings & misting events
+      7.6  Change THI thresholds
+8.  Verifying end-to-end (see data on website & mobile)
+9.  Troubleshooting
+10. Security notes
+11. Appendix — data fields & reference
+
+================================================================================
+1. HOW EVERYTHING FITS TOGETHER (ARCHITECTURE)
+================================================================================
+
+The data flows as follows:
+
+  [ SHT30/SHT31 x1..8 ]           (temperature + humidity, one per "zone")
+            |
+            | I2C (SDA/SCL)
+            v
+  [ TCA9548A 8-channel I2C mux ]   (lets 8 sensors share the 2 I2C pins)
+            |
+            | I2C
+            v
+  [ ESP32 DevKit ]                 (runs the sketch, has Wi-Fi)
+            |
+            | 1) Firebase Anonymous sign-in  (obtains a token)
+            | 2) HTTPS : Firestore "commit"  -> writes sensor_readings
+            v
+  [ FIREBASE CLOUD — project "chixmist" ]
+     Firestore database "sensor_readings" collection
+            |                       |
+            | onSnapshot()          | onSnapshot()
+            (real-time)             (real-time)
+            v                       v
+  [ WEB DASHBOARD ]           [ MOBILE APP ]
+   Vercel / local dev          Expo Go (Expo SDK 51)
+   reads monitored truck       reads assigned/monitored truck
+
+KEY POINTS
+----------------------------------------------------------------
+- The ESP32 writes to the collection:        sensor_readings
+- The website & app only READ that collection (they compute THI in the browser).
+- A "reading" document needs these fields:
+      truck_id    (string)   e.g. "TRK-0587"
+      sensor_id   (string)   e.g. "TRK-0587-S1"
+      zone        (number)   e.g. 1, 2, 3 ... 8
+      temp        (number)   temperature in Celsius
+      humidity    (number)   relative humidity in %
+      timestamp   (Firestore Timestamp — must be a real date/time in the future
+                   past the year ~2000, not Jan 1970)
+      (created_at optional)
+- The web dashboard shows data ONLY for the single "monitored" truck.
+  The mobile app shows the logged-in driver's assigned truck.
+  => The TRUCK_ID you put in the sketch must equal a truck document that exists
+     in Firestore and is the monitored / assigned truck. See section 7.4.
+
+================================================================================
+2. WHAT YOU NEED (BILL OF MATERIALS — CUSTOMIZABLE)
+================================================================================
+
+Minimum (works with 1 sensor all the way up to 8):
+----------------------------------------------------------------
+  [1] ESP32 development board
+        - e.g. ESP32 DevKit V1 (Espressif ESP32-WROOM-32)
+        - Other models that work: ESP32-S3, ESP32-C3, ESP32-DevKitC
+        - Needs Wi-Fi + I2C (all ESP32 boards have both)
+  [2] TCA9548A 8-channel I2C multiplexer breakout  x 1
+        - This one board turns 1 I2C bus into 8 separate buses (channels 0-7)
+        - Needed because all 8 SHT30 sensors share the same I2C address (0x44)
+  [3] SHT30 or SHT31 temperature + humidity sensor breakout
+        - You can use 1 .. 8 of them. Most modules use I2C address 0x44;
+          some have a jumper/address pin for 0x45.
+  [4] Jumper wires (M-F / F-F), breadboard or soldering, 4-pin connectors
+  [5] Power
+        - USB-C / micro-USB cable for bench testing
+        - For inside a truck: 5V USB power bank OR vehicle USB adapter
+          (ESP32 uses ~3.3V but devboards regulate from the 5V USB input)
+  [6] Optional: enclosure / box
+
+Customization rule of thumb:
+----------------------------------------------------------------
+- Total sensors can be 1 to 8 (the TCA9548A has exactly 8 channels).
+- To use MORE than 8 sensor points: add another TCA9548A (needs its own I2C
+  address, e.g. 0x71/0x72) and a second SENSORS[] section in the code —
+  the sketch is fully array-driven, so this is just adding lines.
+- To use FEWER sensors: simply delete lines from the SENSORS[] table below.
+- You can mix SHT30 and SHT31 on the same mux (same library supports both).
+
+================================================================================
+3. FIREBASE ONE-TIME SETUP (REQUIRED BEFORE THE DEVICE CAN WRITE)
+================================================================================
+
+The Firebase project "chixmist" is already set up, the security rules are
+already deployed, and both the website and the mobile app already point to it.
+You only need to do ONE thing in the console: enable Anonymous sign-in.
+
+WHY: The ESP32 cannot type an email/password. It logs in as a *guest*
+(anonymous) Firebase user, and the deployed security rules let any authenticated
+user create documents in "sensor_readings". If Anonymous is OFF, the device gets
+"permission-denied" / "admin-restricted-operation".
+
+STEPS
+----------------------------------------------------------------
+1. Open the Firebase console:
+   https://console.firebase.google.com/project/chixmist/authentication/providers
+2. In "Sign-in method", find "Anonymous".
+3. Click it -> turn the switch ON (Enable) -> Save.
+   (You should see "Enabled" next to Anonymous.)
+4. Done. The device can now authenticate.
+
+VERIFY IT AFTERWARD (optional but recommended, 30 seconds):
+----------------------------------------------------------------
+Open a terminal and run the audit script that ships with the project:
+
+    cd "C:\Chix Mist\chixmist-react\mobile"
+    node audit_firestore.mjs
+
+If Anonymous is on, the script logs in anonymously and every check should
+print PASS. If Anonymous is still off it will say so and use a temporary
+email login instead (that is also fine, it just confirms the rules).
+
+PROJECT VALUES YOU NEED (already in the sketch below):
+----------------------------------------------------------------
+  Project ID ... chixmist
+  API key ...... AIzaSyBKTxZcDwxe0aDPR5pfsnwAlvzV4JP3NmI
+  (These match .env / mobile/src/utils/firebase.js exactly.)
+
+================================================================================
+4. WIRING DIAGRAM (ESP32 + TCA9548A + SHT30/SHT31)
+================================================================================
+
+ESP32  <----->  TCA9548A  <-----> each SHT30/SHT31 on its own channel
+
+ESP32 DevKit pins (standard):
+   3V3  ----  TCA9548A  VIN / VCC      (power to multiplexer)
+   GND  ----  TCA9548A  GND
+   21   ----  TCA9548A  SDA
+   22   ----  TCA9548A  SCL
+
+TCA9548A channel outputs (ch0 ... ch7): each channel has: VCC, GND, SDA, SCL
+
+For EVERY sensor module you install, on the channel you choose:
+   TCA9548A chX VCC -- SHT30 module VCC    (3.3V)
+   TCA9548A chX GND -- SHT30 module GND
+   TCA9548A chX SDA -- SHT30 module SDA
+   TCA9548A chX SCL -- SHT30 module SCL
+
+Example wiring for 8 sensors:
+   Channel 0 -> sensor in Zone 1   (TRK-0587-S1)
+   Channel 1 -> sensor in Zone 2   (TRK-0587-S2)
+   Channel 2 -> sensor in Zone 3   (TRK-0587-S3)
+   Channel 3 -> sensor in Zone 4   (TRK-0587-S4)
+   Channel 4 -> sensor in Zone 5   (TRK-0587-S5)
+   Channel 5 -> sensor in Zone 6   (TRK-0587-S6)
+   Channel 6 -> sensor in Zone 7   (TRK-0587-S7)
+   Channel 7 -> sensor in Zone 8   (TRK-0587-S8)
+
+NOTES
+----------------------------------------------------------------
+- Keep SDA/SCL wires short (<~50 cm if possible). The TCA9548A breakout and the
+  SHT30 breakouts usually already have pull-up resistors on SDA/SCL, which is
+  all you need.
+- Both SHT30 and SHT31 modules are wired the same way (same pin-out, same address).
+- If your SHT30 module shows "0x45" on its label or has a solder jumper marked
+  ADDR, you can use EITHER 0x44 or 0x45 for that sensor (see table in 7.1).
+- Power the ESP32 from USB (5V). Do NOT power sensors from a phone charger's 12V
+  truck outlet directly.
+
+================================================================================
+5. ARDUINO IDE SETUP
+================================================================================
+
+1. Install Arduino IDE 2.x  (https://www.arduino.cc/en/software)
+2. Add ESP32 board support:
+   - File > Preferences > "Additional boards manager URLs", paste:
+     https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+   - Tools > Board > Boards Manager > search "esp32" > install
+     "esp32 by Espressif Systems" (latest stable).
+   - Tools > Board > ESP32 Arduino > "ESP32 Dev Module" (or your board).
+3. Install these libraries (Tools > Manage Libraries, search each):
+   - "Adafruit TCA9548A" by Adafruit
+   - "Adafruit SHT31 Library" by Adafruit   (supports SHT30, SHT31, SHT35)
+   - "ArduinoJson" by Benoit Blanchon  (v6.x — the sketch below uses ArduinoJson v6)
+4. Install the USB driver if Windows asks (CP210x / CH340 driver depending on
+   your board).
+5. Connect the ESP32 via USB. In Tools > Port choose the ESP32's COM port.
+
+================================================================================
+6. INSTALL THE ESP32 SKETCH (FULL CODE)
+================================================================================
+
+1. In Arduino IDE: File > New. Delete the default text and paste the ENTIRE
+   sketch below. (Copy from "=== START SKETCH ===" to "=== END SKETCH ===".)
+2. Edit ONLY:
+   - WIFI_SSID / WIFI_PASS   -> your Wi-Fi name and password
+   - (The Firebase values and truck id are already correct for the chixmist
+     project; TRUCK_ID "TRK-0587" must match the monitored truck in Firestore.)
+3. Click the Upload (right-arrow) button. Watch the bottom console until
+   "Done uploading".
+4. Open Tools > Serial Monitor, set baud 115200.
+   You should see per-sensor lines like:
+       [S0] zone 1 ch 0 = 27.4 C, 64.2 % RH, THI 28.8
+       [FIRE] commit HTTP 200
+5. After ~15 seconds your dashboard charts will start moving.
+
+----------------------------------------------------------------
+=== START SKETCH ===
+----------------------------------------------------------------
+/*
+ =========================================================================
+  ChixMist IoT Gateway - ESP32
+  Reads up to 8 SHT30/SHT31 sensors through a TCA9548A I2C multiplexer
+  and writes the readings to Firestore "sensor_readings" for the ChixMist
+  web dashboard and mobile app.
+
+  REQUIRES:
+    - "Anonymous" sign-in ENABLED in Firebase Auth console  (section 3)
+    - Libraries: Adafruit TCA9548A, Adafruit SHT31 Library, ArduinoJson v6
+ =========================================================================
+ */
+
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+#include <Wire.h>
+#include <time.h>
+#include <Adafruit_TCA9548A.h>
+#include <Adafruit_SHT31.h>
+#include <ArduinoJson.h>
+
+/* =============== 1. CONFIGURATION =====================================
+   EDIT ONLY THE TWO WIFI LINES. Everything else already matches the
+   chixmist project.                                                 */
+const char* WIFI_SSID = "YOUR_WIFI_SSID";
+const char* WIFI_PASS = "YOUR_WIFI_PASSWORD";
+
+#define FIREBASE_API_KEY    "AIzaSyBKTxZcDwxe0aDPR5pfsnwAlvzV4JP3NmI"
+#define FIREBASE_PROJECT_ID "chixmist"
+#define TRUCK_ID            "TRK-0587"     // == monitored/assigned truck id
+
+unsigned long READ_INTERVAL_MS = 15000UL;  // milliseconds between reads (15s)
+
+/* =============== 2. SENSOR MAP - CUSTOMIZE HERE ======================
+   Each row = one physical sensor.
+   Fields: { TCA9548A channel, SHT30 I2C address, zone number, sensor id }
+   - To remove a sensor just delete its line.
+   - To add, append a line (max 8 channels on one mux).
+   - The sensor id should follow the pattern TRK-XXXX-S<zone> to match the
+     "sensors" documents the dashboard expects.                              */
+struct ZoneSensor {
+  uint8_t channel;
+  uint8_t addr;
+  uint8_t zone;
+  const char* id;
+};
+static const ZoneSensor SENSORS[] = {
+  {0, 0x44, 1, "TRK-0587-S1"},
+  {1, 0x44, 2, "TRK-0587-S2"},
+  {2, 0x44, 3, "TRK-0587-S3"},
+  {3, 0x44, 4, "TRK-0587-S4"},
+  {4, 0x44, 5, "TRK-0587-S5"},
+  {5, 0x44, 6, "TRK-0587-S6"},
+  {6, 0x44, 7, "TRK-0587-S7"},
+  {7, 0x44, 8, "TRK-0587-S8"},
+};
+const int SENSOR_COUNT = sizeof(SENSORS) / sizeof(SENSORS[0]);
+/* ===================================================================== */
+
+Adafruit_TCA9548A mux;
+Adafruit_SHT31 sht = Adafruit_SHT31();
+WiFiClientSecure secureClient;
+HTTPClient http;
+
+String idToken = "";
+unsigned long lastAuthAt = 0;
+
+struct Reading {
+  uint8_t zone;
+  const char* sensorId;
+  float temp;
+  float hum;
+};
+
+/* ---------- small helpers ---------- */
+String epochToIso8601(time_t epoch) {
+  struct tm* t = gmtime(&epoch);
+  char buf[32];
+  snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02dZ",
+           t->tm_year + 1900, t->tm_mon + 1, t->tm_mday,
+           t->tm_hour, t->tm_min, t->tm_sec);
+  return String(buf);
+}
+
+float computeTHI(float temp, float hum) {
+  // THI = (1.8*T + 32) - ((0.55 - 0.0055*RH) * (1.8*T - 26.8))
+  return (1.8f * temp + 32.0f) - ((0.55f - 0.0055f * hum) * (1.8f * temp - 26.8f));
+}
+
+String randomDocId() {
+  String s;
+  for (int i = 0; i < 12; i++) s += String((uint8_t)(esp_random() & 0x0F), HEX);
+  return s;
+}
+
+/* ---------- Firebase: anonymous sign-in ---------- */
+bool anonAuth() {
+  String url = String("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=")
+               + FIREBASE_API_KEY;
+  http.begin(secureClient, url);
+  http.addHeader("Content-Type", "application/json");
+  int code = http.POST("{\"returnSecureToken\":true}");
+  String resp = http.getString();
+  http.end();
+
+  if (code != 200) {
+    Serial.printf("[AUTH] HTTP %d -> %s\n", code, resp.c_str());
+    return false;
+  }
+  StaticJsonDocument<768> j;
+  if (deserializeJson(j, resp)) { Serial.println("[AUTH] bad JSON"); return false; }
+  idToken = j["idToken"] | "";
+  return idToken.length() > 0;
+}
+
+/* ---------- Firebase: upload one batch of readings ----------
+   All sensors are sent in ONE commit request (efficient).            */
+bool sendReadings(Reading readings[], int n) {
+  if (n == 0) return true;
+
+  String url = String("https://firestore.googleapis.com/v1/projects/")
+               + FIREBASE_PROJECT_ID + "/databases/(default)/documents:commit";
+
+  DynamicJsonDocument doc(16384);          // heap-allocated; holds up to 8 sensors
+  JsonArray writes = doc.createNestedArray("writes");
+  String ts = epochToIso8601(time(nullptr));
+
+  for (int i = 0; i < n; i++) {
+    JsonObject w = writes.createNestedObject();
+    JsonObject upd = w.createNestedObject("update");
+    upd["name"] = String("projects/") + FIREBASE_PROJECT_ID
+                  + "/databases/(default)/documents/sensor_readings/"
+                  + randomDocId();
+    JsonObject f = upd.createNestedObject("fields");
+    f["truck_id"]["stringValue"]      = TRUCK_ID;
+    f["sensor_id"]["stringValue"]     = readings[i].sensorId;
+    f["zone"]["integerValue"]         = String(readings[i].zone);
+    f["temp"]["doubleValue"]          = readings[i].temp;
+    f["humidity"]["doubleValue"]      = readings[i].hum;
+    f["timestamp"]["timestampValue"]  = ts;
+  }
+
+  String body;
+  serializeJson(doc, body);
+
+  http.begin(secureClient, url);
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("Authorization", String("Bearer ") + idToken);
+  int code = http.POST(body);
+  String resp = http.getString();
+  http.end();
+
+  Serial.printf("[FIRE] commit HTTP %d\n", code);
+  if (code == 401) idToken = "";           // token expired -> re-auth next loop
+  if (code != 200) Serial.println(resp);
+  return code == 200;
+}
+
+/* ---------- setup ---------- */
+void setup() {
+  Serial.begin(115200);
+  delay(500);
+
+  Serial.println("\n=== ChixMist IoT Gateway ===");
+
+  if (!mux.begin()) {
+    Serial.println("TCA9548A mux NOT found. Check 3V3/GND/SDA(21)/SCL(22).");
+    while (1) delay(1000);
+  }
+  Serial.printf("Mux ready. %d sensor(s) configured.\n", SENSOR_COUNT);
+
+  Serial.print("Connecting to Wi-Fi: ");
+  Serial.println(WIFI_SSID);
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  while (WiFi.status() != WL_CONNECTED) { delay(500); Serial.print("."); }
+  Serial.print("\nWi-Fi connected. IP: ");
+  Serial.println(WiFi.localIP());
+
+  secureClient.setInsecure();   // dev-only TLS (see security notes, sec 10)
+
+  configTime(0, 0, "pool.ntp.org", "time.google.com");   // UTC time
+  Serial.println("Waiting for NTP time sync...");
+  while (time(nullptr) < 100000) delay(500);             // until real date > 1970
+  Serial.print("Time synced: ");
+  Serial.println(epochToIso8601(time(nullptr)));
+
+  if (anonAuth()) Serial.println("Anonymous Firebase auth OK.");
+  else {
+    Serial.println("Anonymous auth FAILED.");
+    Serial.println("-> Is Anonymous enabled in Authentication > Sign-in method?");
+  }
+}
+
+/* ---------- loop ---------- */
+void loop() {
+  // Re-authenticate if we have no token, or every ~55 min (tokens last 1 hour).
+  if (idToken.length() == 0 || millis() - lastAuthAt > 55UL * 60UL * 1000UL) {
+    if (!anonAuth()) { delay(10 * 1000); return; }
+    lastAuthAt = millis();
+  }
+
+  Reading readings[SENSOR_COUNT];
+  int n = 0;
+
+  for (int i = 0; i < SENSOR_COUNT; i++) {
+    mux.selectChannel(SENSORS[i].channel);
+    delay(25);
+
+    if (!sht.begin(SENSORS[i].addr)) {
+      Serial.printf("[S%d] channel %d addr 0x%02X NOT FOUND\n",
+                    i, SENSORS[i].channel, SENSORS[i].addr);
+      continue;
+    }
+    float t = sht.readTemperature();
+    float h = sht.readHumidity();
+    if (isnan(t) || isnan(h)) {
+      Serial.printf("[S%d] bad reading (NaN)\n", i);
+      continue;
+    }
+    readings[n++] = { SENSORS[i].zone, SENSORS[i].id, t, h };
+    Serial.printf("[S%d] zone %d ch %d = %.2f C, %.2f %% RH, THI %.2f\n",
+                  i, SENSORS[i].zone, SENSORS[i].channel, t, h, computeTHI(t, h));
+    delay(10);
+  }
+
+  if (n > 0) {
+    if (!sendReadings(readings, n))
+      Serial.println("Upload failed. Check: Anonymous enabled (sec 3), rules deployed.");
+  }
+
+  Serial.printf("Sleeping %lu ms...\n", READ_INTERVAL_MS);
+  delay(READ_INTERVAL_MS);
+}
+----------------------------------------------------------------
+=== END SKETCH ===
+----------------------------------------------------------------
+
+================================================================================
+7. CUSTOMIZING THE COMPONENTS
+================================================================================
+
+----------------------------------------------------------------
+7.1  ADD / REMOVE SENSORS
+----------------------------------------------------------------
+All sensors live in ONE table at the top of the sketch ("SENSOR MAP"):
+
+    static const ZoneSensor SENSORS[] = {
+      {0, 0x44, 1, "TRK-0587-S1"},   // channel 0, address 0x44, zone 1
+      ...
+    };
+
+- REMOVE a sensor: delete its line (and physically unplug it not required,
+  but cleanest). Example: keep only 4 sensors:
+
+      static const ZoneSensor SENSORS[] = {
+        {0, 0x44, 1, "TRK-0587-S1"},
+        {1, 0x44, 2, "TRK-0587-S2"},
+        {2, 0x44, 3, "TRK-0587-S3"},
+        {3, 0x44, 4, "TRK-0587-S4"},
+      };
+
+- ADD a sensor: put it on any free channel (0-7) and add its line.
+  If a module is jumpered to 0x45, use 0x45 in that line:
+
+      {7, 0x45, 8, "TRK-0587-S8"},
+
+- The loop automatically adjusts: SENSOR_COUNT is computed from the table length.
+
+----------------------------------------------------------------
+7.2  CHANGE ZONE NUMBERS & SENSOR IDS
+----------------------------------------------------------------
+The "zone" number is what the dashboard groups by (Zone 1..Zone 8 shown in the
+sensor table and chart). You are free to call them 1..8, A..H, or pack 4 zones
+per truck. Just keep them consistent:
+
+  zone  -> what you type in the table
+  id    -> must match an existing "sensors/{id}" document if you want the
+           dashboard's sensor table to display them (optional: readings appear
+           even without the sensors metadata doc, since the app keys off zone).
+  truck -> TRUCK_ID must match the truck doc id.
+
+----------------------------------------------------------------
+7.3  CHANGE HOW OFTEN IT READS (INTERVAL)
+----------------------------------------------------------------
+Edit this single value at the top:
+
+    unsigned long READ_INTERVAL_MS = 15000UL;   // 15 000 ms = 15 seconds
+
+Examples:
+    1000UL   -> 1 second  (very chatty, 86,400 docs/day — watch Firestore costs)
+    10000UL  -> 10 seconds
+    60000UL  -> 1 minute
+    300000UL -> 5 minutes
+
+The dashboard filters sensor_readings to the last 24 hours, so as long as
+readings keep coming, the charts keep updating. NOTE: a larger interval means
+less granular charts.
+
+----------------------------------------------------------------
+7.4  ADD ANOTHER TRUCK (A SECOND DEVICE)
+----------------------------------------------------------------
+Each truck in real life gets its OWN ESP32 device with its own copy of the
+sketch. To make a second device:
+
+1. In Firestore, the second truck must exist. Create it on the website:
+   Settings > Monitored Truck > Add/Edit truck (or via seed / Firestore console).
+   Note: the website designates ONE truck as "monitored". If you switch the
+   monitored truck, the dashboard switches to that truck's readings.
+2. In the second device's copy of the sketch, change:
+       #define TRUCK_ID "TRK-0123"        // the new truck id
+   and change the sensor ids to that truck:
+       {0, 0x44, 1, "TRK-0123-S1"}, ...
+3. Upload to the second ESP32. Both devices can stream at the same time —
+   they never collide because each sensor_readings document gets a random id
+   and carries its own truck_id.
+4. IMPORTANT: if the driver's mobile account is assigned to TRK-0123, the app
+   shows TRK-0123's readings. If the website's monitored truck is TRK-0123,
+   the dashboard shows TRK-0123's readings. Both work from the same stream.
+
+----------------------------------------------------------------
+7.5  OPTIONAL: PUBLISH WARNINGS & MISTING EVENTS
+----------------------------------------------------------------
+The dashboard has an Alerts page fed by two more collections: "warnings" and
+"events". You can make the device publish them too. Copy this function into
+your sketch (below sendReadings) and call it when a threshold trips.
+
+    void sendWarning(const char* level, const int zones[], int zCount,
+                     float percentage, float thi) {
+      String url = String("https://firestore.googleapis.com/v1/projects/")
+                   + FIREBASE_PROJECT_ID + "/databases/(default)/documents:commit";
+      DynamicJsonDocument doc(4096);
+      JsonObject w = doc.createNestedArray("writes").createNestedObject();
+      JsonObject upd = w.createNestedObject("update");
+      upd["name"] = String("projects/") + FIREBASE_PROJECT_ID
+                    + "/databases/(default)/documents/warnings/" + randomDocId();
+      JsonObject f = upd.createNestedObject("fields");
+      f["truck_id"]["stringValue"]  = TRUCK_ID;
+      f["trip_id"]["stringValue"]   = "";
+      f["sensor_id"]["stringValue"] = "";
+      f["level"]["stringValue"]     = level;              // optimal|caution|extreme
+      f["percentage"]["doubleValue"]= percentage;
+      f["timestamp"]["timestampValue"] = epochToIso8601(time(nullptr));
+      JsonObject zf = f["zones_affected"].createNestedObject("arrayValue");
+      JsonArray zvals = zf.createNestedArray("values");
+      for (int i = 0; i < zCount; i++) {
+        JsonObject zv = zvals.createNestedObject();
+        zv["stringValue"] = String(zones[i]);
+      }
+      String body; serializeJson(doc, body);
+      http.begin(secureClient, url);
+      http.addHeader("Content-Type", "application/json");
+      http.addHeader("Authorization", String("Bearer ") + idToken);
+      int code = http.POST(body); http.end();
+      Serial.printf("[WARN] %s -> HTTP %d\n", level, code);
+    }
+
+    void sendEvent(const char* type, int durationSeconds) {
+      ... same pattern, collection "events", fields:
+      truck_id, type (e.g. "misting_auto"), duration_seconds, timestamp ...
+    }
+
+Example trigger inside loop() after computing THI (per zone):
+
+    if (thi > 29.0f) {
+      const int z[] = { SENSORS[i].zone };
+      sendWarning("extreme", z, 1, 100.0f, thi);
+    }
+
+THI classification used by the website (utils/thi.js):
+    THI  < 26  -> optimal
+    26 <= THI <= 29 -> caution
+    THI  > 29  -> extreme
+Keep the thresholds consistent if you change them (see 7.6).
+
+----------------------------------------------------------------
+7.6  CHANGE THI THRESHOLDS
+----------------------------------------------------------------
+The classified thresholds live in the web app: src/utils/thi.js
+    classifyTHI(thi): <26 optimal, 26-29 caution, >29 extreme.
+If your farm uses different limits, change thi.js on the website AND the
+classify constants in the sketch (wherever you compare thi). Deploy the website
+change (git push -> Vercel) after editing.
+
+----------------------------------------------------------------
+7.7  OTHER COMMON TWEAKS
+----------------------------------------------------------------
+- Deep sleep / battery mode: keep the code, but after sendReadings() call
+  esp_deep_sleep_start() and wake every READ_INTERVAL. (Advanced — not needed
+  for a truck that has USB power.)
+- Two different I2C addresses on one mux channel is impossible; that is exactly
+  why we use one channel per sensor.
+- More than one reading per sensor per interval (e.g. average of 3 samples):
+  read 3x in the loop and average temp/humidity before storing.
+
+================================================================================
+8. VERIFYING END-TO-END (WEBSITE + MOBILE)
+================================================================================
+
+After setup, the flow works like this:
+
+STEP 1 - Device sends (Serial monitor shows):
+    [S0] zone 1 ch 0 = 27.40 C, 64.20 % RH, THI 28.80
+    [FIRE] commit HTTP 200
+
+STEP 2 - Data is in Firestore (optional check):
+    Firestore console > (default) > sensor_readings
+    -> a new document every interval with truck_id, sensor_id, zone, temp,
+       humidity, timestamp.
+
+STEP 3 - Website (Vercel, e.g. ...vercel.app or localhost:5173):
+    Login with the admin account -> Dashboard / THI Monitoring
+    -> the monitored truck header should list active zones, the KPI cards
+       (Average THI/Temp/Humidity) update, and the chart shows new points.
+
+STEP 4 - Mobile app (Expo Go):
+    Login with a driver account -> Home (THI Monitor) updates live.
+    If the driver is not assigned to the truck yet:
+      Website > Drivers > "Assign to TRK-0587" -> then the app shows it.
+
+QUICK SMOKE TEST (no sensors): you can also watch the dashboard move by
+writing a few handmade readings from the Firestore console — or run the seed
+script (npm run seed) which already injects ~9600 demo readings.
+
+================================================================================
+9. TROUBLESHOOTING
+================================================================================
+
+PROBLEM                            | LIKELY CAUSE / FIX
+--------------------------------------------------------------------------------
+"[AUTH] HTTP 4xx" on first start   | Anonymous disabled in Auth console -> do
+                                   | section 3. Confirm API key is correct.
+"commit HTTP 403 / permission-     | Rules not deployed, or anonymous still
+ denied"                           | off. Deploy:
+                                   |   cd "C:\Chix Mist\chixmist-react"
+                                   |   firebase deploy --only firestore:rules
+                                   | and enable Anonymous (section 3).
+"commit HTTP 404 / bad request"    | Rare: some HTTP clients dislike "(default)"
+                                   | in the URL. Replace it in the sketch with
+                                   | %28default%29 (same endpoints).
+"commit HTTP 401"                  | Token expired -> the sketch auto re-auths
+                                   | itself (idToken is cleared on 401).
+"[Sx] channel x addr 0x44 NOT      | Wiring wrong on that channel, or sensor
+ FOUND"                            | is on a different address (0x45), or the
+                                   | channel number in the table doesn't match
+                                   | the physical socket. Double-check section 4.
+"bad reading (NaN)"                | Sensor found but not answering fully -
+                                   | try reseating the connector, or wiring.
+"timestampValue invalid"           | NTP didn't sync; you saw year 1970. Wait for
+                                   | "Time synced" in the serial log before data
+                                   | upload (the sketch already waits).
+Dashboard chart empty               | Wrong truck id (dashboard only shows the
+                                   | monitored truck). Set monitored truck in
+                                   | website Settings. Also only the last 24h of
+                                   | readings are shown.
+Mobile app empty but web fine       | Driver not assigned to the truck. Assign in
+                                   | website > Drivers.
+Wi-Fi won't connect                 | SSID/password typo, or wrong board config.
+                                   | Use the USB-serial IP check printout.
+Serial monitor shows garbage        | Baud rate is not 115200.
+Many docs / Firestore costs         | READ_INTERVAL_MS too small. Increase it.
+Audit script can't sign in          | Anonymous disabled (it falls back to email
+                                   | and still validates the rules).
+
+================================================================================
+10. SECURITY NOTES
+================================================================================
+
+- Anonymous auth is the CHOSEN ingest path for devices. It is intentionally
+  not able to read-or-delete anything sensitive by itself beyond the public
+  monitoring data, and it cannot write to trucks/drivers/users (only admin).
+- The sketch calls secureClient.setInsecure() to simplify TLS. For a real
+  production fleet, replace this with the Let's Encrypt / Google root CA
+  bundle (WiFiClientSecure::setCACert(...)) so the connection is verified.
+  The Firestore endpoints and token flow are unchanged.
+- NEVER put the project's Firestore *admin* service-account JSON in this sketch.
+  The anonymous token is already enough to write sensor_readings.
+- The API key in the sketch is a public client key (same one the website and
+  app bundle ship with). It is safe to share; the security comes from the
+  firestore.rules file.
+
+================================================================================
+11. APPENDIX - DATA FIELDS & REFERENCE
+================================================================================
+
+Collection: sensor_readings  | written by ESP32, read by web + mobile
+  field       | type     | purpose
+  ------------+----------+---------------------------------------------
+  truck_id    | string   | which truck (must equal the truck doc id)
+  sensor_id   | string   | sensor doc id (e.g. TRK-0587-S1)
+  zone        | number   | which zone inside the truck (1..8)
+  temp        | double   | temperature in Celsius
+  humidity    | double   | relative humidity in %
+  timestamp   | Timestamp| reading time (used for the last-24h window)
+              |          | and the charts/time axis
+  created_at  | Timestamp| optional, server/device write time
+
+Collection: warnings       | read by web + mobile Alerts
+  truck_id, trip_id, sensor_id, level (optimal/caution/extreme),
+  zones_affected (array of strings), percentage, timestamp
+
+Collection: events         | read by web + mobile Alerts
+  truck_id, type (e.g. misting_auto), duration_seconds, timestamp
+
+Collection: sensors        | metadata (admin-managed)
+  sensor_status, assigned_truck_id, zone, installation_date, deleted, ...
+
+Reference files in the project:
+  firestore.rules                 security rules (sensor_readings: create if
+                                  authenticated; read if authenticated)
+  firestore.indexes.json          composite indexes (deployed)
+  mobile/audit_firestore.mjs      run: node mobile/audit_firestore.mjs
+                                  - verifies every read the apps make against
+                                    your live project, as an authenticated user.
+  src/utils/thi.js                THI math + classification (web)
+  mobile/src/utils/thi.js         THI math (mobile)
+  scripts/seed.mjs                demo data (npm run seed)
+
+Firebase project ("chixmist") values used everywhere:
+  project id ..... chixmist
+  API key ........ AIzaSyBKTxZcDwxe0aDPR5pfsnwAlvzV4JP3NmI
+  auth domain .... chixmist.firebaseapp.com
+  db region ...... default (us-central)
+
+================================================================================
+END OF GUIDE
+================================================================================
