@@ -5,7 +5,7 @@
 //
 // Role-based access:
 //   admin / bf_staff → full read/write
-//   driver → read only own assigned truck's data
+//   authenticated users (incl. drivers) → read monitoring data
 // ============================================
 
 rules_version = '2';
