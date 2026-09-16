@@ -31,7 +31,8 @@ export function AuthProvider({ children }) {
 
   async function signUp(email, password, profile) {
     const cred = await createUserWithEmailAndPassword(auth, email, password)
-    await setDoc(doc(db, 'users', cred.user.uid), {
+    const uid = cred.user.uid
+    await setDoc(doc(db, 'users', uid), {
       username: email,
       first_name: profile.firstName || '',
       last_name: profile.lastName || '',
@@ -41,7 +42,26 @@ export function AuthProvider({ children }) {
       updated_at: serverTimestamp(),
       deleted: false,
     })
-    setUserProfile({ id: cred.user.uid, ...profile, role: profile.role || 'driver' })
+    // Mirror the mobile flow: register a drivers record too so driver features
+    // (mobile profile, dashboard driver assignment) work for this account.
+    if (!profile.role || profile.role === 'driver') {
+      await setDoc(doc(db, 'drivers', uid), {
+        name: `${profile.firstName || ''} ${profile.lastName || ''}`.trim(),
+        email,
+        phone: profile.contactNumber || '',
+        contact: profile.contactNumber || '',
+        employee_id: '',
+        assigned_truck_id: '',
+        user_id: uid,
+        address: profile.address || '',
+        age: parseInt(profile.age) || 0,
+        id_no: profile.idNo || '',
+        created_at: serverTimestamp(),
+        updated_at: serverTimestamp(),
+        deleted: false,
+      })
+    }
+    setUserProfile({ id: uid, ...profile, role: profile.role || 'driver' })
     return cred
   }
 

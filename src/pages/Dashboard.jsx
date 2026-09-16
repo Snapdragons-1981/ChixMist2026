@@ -5,6 +5,7 @@ import { timeAgo, toDate } from '../utils/helpers'
 import KPICard from '../components/ui/KPICard'
 import StatusBadge from '../components/ui/StatusBadge'
 import DataTable from '../components/ui/DataTable'
+import TopBar from '../components/layout/TopBar'
 import { useTruck } from '../contexts/TruckContext'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 
@@ -57,26 +58,31 @@ export default function Dashboard() {
 
   if (!truck) {
     return (
-      <div className="p-6 space-y-6">
-        <Link
-          to="/trips"
-          className="inline-flex items-center gap-3 bg-white dark:bg-[#1F2937] border border-gray-200 dark:border-gray-700 rounded-xl px-5 py-3.5 shadow-sm hover:border-primary-800 hover:shadow-md transition-all"
-        >
-          <span className="text-2xl">🗺️</span>
-          <span className="text-sm font-semibold dark:text-white">Trips</span>
-        </Link>
-        <div className="bg-white dark:bg-[#1F2937] border border-gray-200 dark:border-gray-700 rounded-xl p-10 text-center">
-          <p className="text-4xl mb-3">🚚</p>
-          <h3 className="text-base font-semibold mb-1">No truck configured yet</h3>
-          <p className="text-sm text-gray-400 mb-4">Add your truck in Settings to start monitoring.</p>
-          <a href="/settings" className="inline-block bg-primary-900 text-white px-5 py-2 rounded-lg text-sm font-semibold hover:bg-primary-800 transition-colors">Go to Settings</a>
+      <>
+        <TopBar title="Dashboard" />
+        <div className="p-6 space-y-6">
+          <Link
+            to="/trips"
+            className="inline-flex items-center gap-3 bg-white dark:bg-[#1F2937] border border-gray-200 dark:border-gray-700 rounded-xl px-5 py-3.5 shadow-sm hover:border-primary-800 hover:shadow-md transition-all"
+          >
+            <span className="text-2xl">🗺️</span>
+            <span className="text-sm font-semibold dark:text-white">Trips</span>
+          </Link>
+          <div className="bg-white dark:bg-[#1F2937] border border-gray-200 dark:border-gray-700 rounded-xl p-10 text-center">
+            <p className="text-4xl mb-3">🚚</p>
+            <h3 className="text-base font-semibold mb-1">No truck configured yet</h3>
+            <p className="text-sm text-gray-400 mb-4">Add your truck in Settings to start monitoring.</p>
+            <a href="/settings" className="inline-block bg-primary-900 text-white px-5 py-2 rounded-lg text-sm font-semibold hover:bg-primary-800 transition-colors">Go to Settings</a>
+          </div>
         </div>
-      </div>
+      </>
     )
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <>
+      <TopBar title="Dashboard" />
+      <div className="p-6 space-y-6">
       {/* Quick navigation */}
       <div className="flex flex-wrap gap-3">
         <Link
@@ -181,6 +187,7 @@ export default function Dashboard() {
         </div>
         <DataTable columns={tableColumns} data={tableData} emptyText="No sensor data yet" />
       </div>
-    </div>
+      </div>
+    </>
   )
 }

@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
-import { collection, query, orderBy, onSnapshot, where } from 'firebase/firestore'
+import { collection, query, orderBy, onSnapshot, where, doc, writeBatch, serverTimestamp } from 'firebase/firestore'
 import { db } from '../firebase'
 import StatusBadge from '../components/ui/StatusBadge'
 import TopBar from '../components/layout/TopBar'
 import { useTruck } from '../contexts/TruckContext'
+import { useToast } from '../components/ui/Toast'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { formatTime, toDate } from '../utils/helpers'
 import ExportMenu from '../components/ui/ExportMenu'
@@ -13,6 +14,7 @@ export default function Alerts() {
   const [warnings, setWarnings] = useState([])
   const [events, setEvents] = useState([])
   const [filterLevel, setFilterLevel] = useState('')
+  const toast = useToast()
 
   useEffect(() => {
     let q = query(collection(db, 'warnings'), orderBy('timestamp', 'desc'))
@@ -25,6 +27,21 @@ export default function Alerts() {
     const unsubE = onSnapshot(qe, (s) => setEvents(s.docs.map(d => ({ id: d.id, ...d.data() }))))
     return () => { unsubW(); unsubE() }
   }, [primaryTruckId])
+
+  async function handleMarkAllRead() {
+    const unread = warnings.filter(w => !w.acked && !w.read)
+    if (unread.length === 0) { toast.warning('No unread alerts'); return }
+    try {
+      const batch = writeBatch(db)
+      for (const w of unread) {
+        batch.update(doc(db, 'warnings', w.id), { acked: true, read: true, acked_at: serverTimestamp(), acked_by: 'admin' })
+      }
+      await batch.commit()
+      toast.success(`${unread.length} alert${unread.length > 1 ? 's' : ''} marked as read`)
+    } catch (err) {
+      toast.error(err.message || 'Failed to update alerts')
+    }
+  }
 
   const allAlerts = [...warnings.map(w => ({ ...w, _src: 'warning' })), ...events.map(e => ({ ...e, _src: 'event', level: e.type === 'misting_auto' ? 'caution' : 'extreme' }))]
   allAlerts.sort((a, b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0))
@@ -69,7 +86,7 @@ export default function Alerts() {
             ))}
           </div>
           <div className="ml-auto flex gap-2">
-            <button className="border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-2 text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800">Mark All as Read</button>
+            <button onClick={handleMarkAllRead} className="border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-2 text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800">Mark All as Read</button>
             <ExportMenu rows={exportRows} filename="alerts" title="Alerts" subtitle={`${truck?.plate_number || 'All trucks'} · Generated ${new Date().toLocaleString()}`} />
           </div>
         </div>
@@ -106,6 +123,7 @@ export default function Alerts() {
                     <span className="text-lg mt-0.5">{a.level === 'extreme' ? '🔴' : a.level === 'caution' ? '🟡' : '🔵'}</span>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-0.5">
+                        {!a.acked && !a.read && <span className="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0" title="Unread" />}
                         <span className="text-sm font-semibold dark:text-white">{a.type || 'Warning'}</span>
                         <StatusBadge status={a.level} className="text-[10px]" />
                       </div>

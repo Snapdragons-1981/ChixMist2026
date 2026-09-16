@@ -9,28 +9,27 @@ export function useCollection(colPath, queryConstraints = []) {
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    let q
+    let cancelled = false
     const colRef = collection(db, colPath)
-    if (queryConstraints.length > 0) {
-      q = query(colRef, ...queryConstraints)
-    } else {
-      q = colRef
-    }
+    const q = queryConstraints.length > 0 ? query(colRef, ...queryConstraints) : colRef
 
     const unsub = onSnapshot(q,
       (snap) => {
+        if (cancelled) return
         const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
         setData(docs)
         setLoading(false)
       },
       (err) => {
+        if (cancelled) return
         console.error(`Error in useCollection(${colPath}):`, err)
         setError(err)
         setLoading(false)
       }
     )
-    return unsub
-  }, [colPath])
+    return () => { cancelled = true; unsub() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [colPath, ...queryConstraints])
 
   return { data, loading, error }
 }

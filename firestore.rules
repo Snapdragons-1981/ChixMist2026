@@ -30,9 +30,19 @@ service cloud.firestore {
     // Users collection
     match /users/{userId} {
       allow read: if isAuth() && (isAdmin() || request.auth.uid == userId);
-      allow create: if isAdmin();
+      // Self-service sign-up: a user may create their OWN profile doc, but only as 'driver'
+      // (never self-elevate to admin). Admin creation is done server-side / via seed script.
+      allow create: if isAuth() && request.auth.uid == userId && request.resource.data.role == 'driver';
       allow update: if isAdmin() || request.auth.uid == userId;
       allow delete: if isAdmin();
+    }
+
+    // Admin access tokens — instant login for admins.
+    // Anyone who KNOWS a token (the token is the secret) may resolve it to an email
+    // so the token can be exchanged for a sign-in. Write/create is admin-only.
+    match /admin_tokens/{tokenId} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // Trucks collection

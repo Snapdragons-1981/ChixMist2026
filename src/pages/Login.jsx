@@ -1,11 +1,16 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { doc, getDoc } from 'firebase/firestore'
+import { db } from '../firebase'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../components/ui/Toast'
+import { classNames } from '../utils/helpers'
 
 export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [token, setToken] = useState('')
+  const [mode, setMode] = useState('password') // 'password' | 'token'
   const [loading, setLoading] = useState(false)
   const { signIn } = useAuth()
   const toast = useToast()
@@ -13,10 +18,21 @@ export default function Login() {
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (!email || !password) { toast.error('Email and password required'); return }
     setLoading(true)
     try {
-      await signIn(email, password)
+      if (mode === 'token') {
+        if (!token.trim()) { toast.error('Please enter your access token'); return }
+        const snap = await getDoc(doc(db, 'admin_tokens', token.trim()))
+        if (!snap.exists() || !snap.data().email) {
+          toast.error('Invalid or expired access token')
+          return
+        }
+        const { email: tokEmail, password: tokPassword } = snap.data()
+        await signIn(tokEmail, tokPassword || 'REDACTED_DEFAULT_PASSWORD')
+      } else {
+        if (!email || !password) { toast.error('Email and password required'); return }
+        await signIn(email, password)
+      }
       toast.success('Logged in successfully')
       navigate('/')
     } catch (err) {
@@ -37,35 +53,77 @@ export default function Login() {
           <span className="text-xl font-bold tracking-wide text-primary-900">CHIXMIST</span>
         </div>
         <h2 className="text-center text-sm text-gray-500 mb-6">Environmental & THI Monitoring</h2>
+
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-900/20 focus:border-primary-900"
-              placeholder="admin@chixmist.com"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-900/20 focus:border-primary-900"
-              placeholder="••••••••"
-              required
-            />
-          </div>
+          {mode === 'password' ? (
+            <>
+              <div>
+                <label className="block text-sm font-medium text-gray-600 mb-1">Email</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-900/20 focus:border-primary-900"
+                  placeholder="admin@chixmist.com"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-600 mb-1">Password</label>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-900/20 focus:border-primary-900"
+                  placeholder="••••••••"
+                  required
+                />
+              </div>
+            </>
+          ) : (
+            <div>
+              <label className="block text-sm font-medium text-gray-600 mb-1">Access Token</label>
+              <input
+                type="text"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-900/20 focus:border-primary-900 font-mono"
+                placeholder="Paste your admin access token"
+                required
+                autoComplete="off"
+              />
+              <p className="text-xs text-gray-400 mt-1.5">Admin tokens provide instant sign-in without a password.</p>
+            </div>
+          )}
+
+          {mode === 'password' && (
+            <button
+              type="button"
+              onClick={() => { setMode('token'); setToken('') }}
+              className="w-full flex items-center justify-center gap-2 border border-gray-200 rounded-lg py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors"
+            >
+              🔑 Login with Access Token
+            </button>
+          )}
+          {mode === 'token' && (
+            <button
+              type="button"
+              onClick={() => { setMode('password'); setEmail(''); setPassword('') }}
+              className="w-full text-xs font-medium text-gray-400 hover:text-gray-600 transition-colors"
+            >
+              ← Back to email & password
+            </button>
+          )}
+
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-primary-900 text-white py-2.5 rounded-lg text-sm font-semibold hover:bg-primary-800 transition-colors disabled:opacity-50"
+            className={classNames(
+              'w-full text-white py-2.5 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50',
+              mode === 'token' ? 'bg-indigo-600 hover:bg-indigo-500' : 'bg-primary-900 hover:bg-primary-800'
+            )}
           >
-            {loading ? 'Signing in...' : 'Sign In'}
+            {loading ? 'Signing in...' : mode === 'token' ? 'Instant Sign In' : 'Sign In'}
           </button>
         </form>
       </div>
