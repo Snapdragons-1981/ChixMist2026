@@ -5,7 +5,7 @@ import {
   signOut as firebaseSignOut,
   createUserWithEmailAndPassword
 } from 'firebase/auth'
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore'
+import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore'
 import { auth, db } from '../firebase'
 
 const AuthContext = createContext(null)
@@ -21,11 +21,6 @@ export function AuthProvider({ children }) {
 
   async function signIn(email, password) {
     const cred = await signInWithEmailAndPassword(auth, email, password)
-    // Fetch role from users collection
-    const snap = await getDoc(doc(db, 'users', cred.user.uid))
-    if (snap.exists()) {
-      setUserProfile({ id: snap.id, ...snap.data() })
-    }
     return cred
   }
 
@@ -73,18 +68,23 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user)
-      if (user) {
-        const snap = await getDoc(doc(db, 'users', user.uid))
-        if (snap.exists()) {
-          setUserProfile({ id: snap.id, ...snap.data() })
-        }
-      } else {
-        setUserProfile(null)
-      }
       setLoading(false)
     })
     return unsub
   }, [])
+
+  useEffect(() => {
+    if (!currentUser) {
+      setUserProfile(null)
+      return
+    }
+    const unsub = onSnapshot(doc(db, 'users', currentUser.uid), (snap) => {
+      if (snap.exists()) {
+        setUserProfile({ id: snap.id, ...snap.data() })
+      }
+    })
+    return unsub
+  }, [currentUser])
 
   const value = {
     currentUser,

@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { collection, query, onSnapshot, where, addDoc, updateDoc, doc, serverTimestamp } from 'firebase/firestore'
-import { db } from '../firebase'
+import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage'
+import { db, storage } from '../firebase'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
 import { useTruck } from '../contexts/TruckContext'
@@ -85,6 +86,15 @@ export default function Settings() {
     })
   }
 
+  function dataURLtoBlob(dataUrl) {
+    const [head, body] = dataUrl.split(',')
+    const mime = /^data:([^;]+);/.exec(head)?.[1] || 'image/jpeg'
+    const bin = atob(body)
+    const arr = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i)
+    return new Blob([arr], { type: mime })
+  }
+
   function startEditTruck() {
     setTruckForm({
       plate_number: truck?.plate_number || '',
@@ -152,13 +162,25 @@ export default function Settings() {
         updated_at: serverTimestamp(),
       })
       if (userProfile?.id) {
+        let photoUrl = profile.photoUrl || ''
+        if (photoUrl.startsWith('data:')) {
+          try {
+            const blob = dataURLtoBlob(photoUrl)
+            const path = `profile-photos/${userProfile.id}/photo.jpg`
+            const fileRef = storageRef(storage, path)
+            await uploadBytes(fileRef, blob, { contentType: 'image/jpeg' })
+            photoUrl = await getDownloadURL(fileRef)
+          } catch (err) {
+            console.warn('Storage upload failed, keeping data URL:', err.message)
+          }
+        }
         await updateDoc(doc(db, 'users', userProfile.id), {
           first_name: profile.name.split(' ')[0] || '',
           last_name: profile.name.split(' ').slice(1).join(' ') || '',
           address: profile.address,
           age: parseInt(profile.age) || 0,
           contact_number: profile.contact,
-          photoUrl: profile.photoUrl || '',
+          photoUrl,
           updated_at: serverTimestamp(),
         })
       }
