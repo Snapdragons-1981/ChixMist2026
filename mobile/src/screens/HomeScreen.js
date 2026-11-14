@@ -95,7 +95,7 @@ export default function HomeScreen() {
         <View>
           <Text style={styles.plate}>{plate}</Text>
           <Text style={styles.driverName}>
-            Driver: {driver?.name || '--'} · {zones.length} zones
+            Driver: {driver?.name || '--'} · {zones.length}/4 zones reporting
           </Text>
         </View>
         <View style={[styles.statusDot, { backgroundColor: borderColor }]} />

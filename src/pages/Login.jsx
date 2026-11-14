@@ -28,7 +28,11 @@ export default function Login() {
           return
         }
         const { email: tokEmail, password: tokPassword } = snap.data()
-        await signIn(tokEmail, tokPassword || 'REDACTED_DEFAULT_PASSWORD')
+        if (!tokPassword) {
+          toast.error('This token has no password linked. Please renew it.')
+          return
+        }
+        await signIn(tokEmail, tokPassword)
       } else {
         if (!email || !password) { toast.error('Email and password required'); return }
         await signIn(email, password)

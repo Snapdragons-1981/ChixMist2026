@@ -7,8 +7,11 @@ import { COLORS } from '../utils/theme';
 import LoginScreen from '../screens/LoginScreen';
 import SignUpScreen from '../screens/SignUpScreen';
 import HomeScreen from '../screens/HomeScreen';
+import FleetMonitoringScreen from '../screens/FleetMonitoringScreen';
 import AlertsScreen from '../screens/AlertsScreen';
 import TripsScreen from '../screens/TripsScreen';
+import DriversScreen from '../screens/DriversScreen';
+import SettingsScreen from '../screens/SettingsScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 
 const Stack = createNativeStackNavigator();
@@ -16,17 +19,20 @@ const Tab = createBottomTabNavigator();
 
 function TabIcon({ label, focused }) {
   const icons = {
-    Home: focused ? '🏠' : '🏡',
+    Dashboard: focused ? '📊' : '📈',
+    'THI Monitoring': focused ? '🌡️' : '🌡️',
     Alerts: focused ? '🔔' : '🔕',
     Trips: focused ? '🗺️' : '🧭',
+    Drivers: focused ? '👤' : '👥',
+    Settings: focused ? '⚙️' : '⚙️',
     Profile: focused ? '👤' : '👤',
   };
   return (
-    <Text style={{ fontSize: 20 }}>{icons[label] || '📄'}</Text>
+    <Text style={{ fontSize: 18 }}>{icons[label] || '📄'}</Text>
   );
 }
 
-function DriverTabs() {
+function OperatorTabs() {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -40,10 +46,10 @@ function DriverTabs() {
           borderTopColor: COLORS.border,
           paddingBottom: 4,
           paddingTop: 4,
-          height: 60,
+          height: 64,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10,
           fontWeight: '600',
         },
         headerStyle: {
@@ -56,12 +62,15 @@ function DriverTabs() {
       })}
     >
       <Tab.Screen
-        name="Home"
+        name="Dashboard"
         component={HomeScreen}
-        options={{ title: 'THI Monitor' }}
+        options={{ title: 'Dashboard' }}
       />
+      <Tab.Screen name="THI Monitoring" component={FleetMonitoringScreen} options={{ title: 'THI Monitoring' }} />
       <Tab.Screen name="Alerts" component={AlertsScreen} />
       <Tab.Screen name="Trips" component={TripsScreen} />
+      <Tab.Screen name="Drivers" component={DriversScreen} />
+      <Tab.Screen name="Settings" component={SettingsScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
@@ -76,7 +85,7 @@ export default function AppNavigator({ isLoggedIn }) {
           <Stack.Screen name="SignUp" component={SignUpScreen} />
         </>
       ) : (
-        <Stack.Screen name="DriverTabs" component={DriverTabs} />
+        <Stack.Screen name="OperatorTabs" component={OperatorTabs} />
       )}
     </Stack.Navigator>
   );

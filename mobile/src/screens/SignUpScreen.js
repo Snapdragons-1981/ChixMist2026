@@ -43,6 +43,7 @@ export default function SignUpScreen({ navigation }) {
         firstName,
         lastName,
         contactNumber: phone,
+        role: 'operator',
       });
     } catch (err) {
       Alert.alert('Sign Up Failed', err.message || 'Could not create account.');
@@ -67,7 +68,7 @@ export default function SignUpScreen({ navigation }) {
             <Text style={styles.backText}>← Back</Text>
           </TouchableOpacity>
           <Text style={styles.title}>Create Account</Text>
-          <Text style={styles.subtitle}>Register as a ChixMist Driver</Text>
+          <Text style={styles.subtitle}>Register as ChixMist Operator</Text>
         </View>
 
         <View style={styles.form}>

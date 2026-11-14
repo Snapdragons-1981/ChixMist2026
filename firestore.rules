@@ -41,7 +41,10 @@ service cloud.firestore {
     // Anyone who KNOWS a token (the token is the secret) may resolve it to an email
     // so the token can be exchanged for a sign-in. Write/create is admin-only.
     match /admin_tokens/{tokenId} {
-      allow read: if true;
+      // Allow fetching a single token by its (unguessable) ID for instant login,
+      // but never allow listing the collection (which would leak every admin).
+      allow get: if true;
+      allow list: if false;
       allow write: if isAdmin();
     }
 

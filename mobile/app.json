@@ -21,6 +21,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#111827"
       },
+      "versionCode": 1,
       "package": "com.chixmist.driver"
     }
   }

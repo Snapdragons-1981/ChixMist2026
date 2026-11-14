@@ -60,17 +60,15 @@ export function TruckProvider({ children }) {
     };
   }, []);
 
-  // Driver-first: show the logged-in driver's assigned truck.
-  // Fall back to the monitored truck for non-driver test accounts.
+  // Operator-first: prefer the monitored truck like the web dashboard.
+  // Fall back to the logged-in driver's assigned truck if present.
   const myDriver = currentUser
     ? drivers.find((d) => d.user_id === currentUser.uid) || null
     : null;
   const myAssignedTruckId = myDriver?.assigned_truck_id || null;
   const truck =
-    (myAssignedTruckId
-      ? trucks.find((t) => t.id === myAssignedTruckId)
-      : null) ||
     trucks.find((t) => t.monitored) ||
+    (myAssignedTruckId ? trucks.find((t) => t.id === myAssignedTruckId) : null) ||
     trucks[0] ||
     null;
   const primaryTruckId = truck?.id || null;

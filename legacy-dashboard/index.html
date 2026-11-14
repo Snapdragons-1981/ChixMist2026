@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChixMist — Environmental & THI Monitoring Dashboard</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script type="module" src="js/app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <svg class="logo-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="2" y="4" width="20" height="16" rx="2"/>
+        <path d="M22 4L12 13L2 4"/>
+      </svg>
+      <span class="logo-text">CHIXMIST</span>
+    </div>
+    <nav class="sidebar-nav">
+      <a href="#" class="nav-item active" data-page="dashboard">
+        <svg class="nav-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Dashboard</span>
+      </a>
+      <a href="#" class="nav-item" data-page="thi-monitoring">
+        <svg class="nav-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+        <span>THI Monitoring</span>
+      </a>
+      <a href="#" class="nav-item" data-page="alerts">
+        <svg class="nav-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span>Alerts</span>
+      </a>
+      <a href="#" class="nav-item" data-page="trips">
+        <svg class="nav-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+        <span>Trips</span>
+      </a>
+      <a href="#" class="nav-item" data-page="drivers">
+        <svg class="nav-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span>Drivers</span>
+      </a>
+      <a href="#" class="nav-item" data-page="settings">
+        <svg class="nav-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Settings</span>
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="#" class="nav-item logout-item" id="btn-logout">
+        <svg class="nav-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <span>Logout</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Top Bar -->
+    <header class="top-bar" id="top-bar">
+      <div class="top-bar-left">
+        <h1 class="page-title" id="page-title">Dashboard</h1>
+      </div>
+      <div class="top-bar-right">
+        <div class="date-range" id="date-range">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span id="date-range-text">May 20, 2024 - May 20, 2024</span>
+        </div>
+        <button class="btn btn-outline" id="btn-export">Export Data</button>
+        <button class="btn-icon notification-bell" id="notification-bell">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="notification-badge" id="notification-badge">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ====== PAGE: Dashboard ====== -->
+    <section class="page active" id="page-dashboard">
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-icon">🌡️</div>
+          <div class="kpi-body">
+            <div class="kpi-label">THI (Temperature-Humidity Index)</div>
+            <div class="kpi-big" id="kpi-thi">—</div>
+            <div class="kpi-sub" id="kpi-thi-status">No data</div>
+            <div class="kpi-legend">
+              <span class="legend-item"><span class="legend-dot dot-normal"></span> &lt; 60 Normal</span>
+              <span class="legend-item"><span class="legend-dot dot-moderate"></span> 61 – 79 Moderate</span>
+              <span class="legend-item"><span class="legend-dot dot-high"></span> 80 – 89 High</span>
+              <span class="legend-item"><span class="legend-dot dot-severe"></span> ≥ 90 Severe</span>
+            </div>
+            <div class="kpi-threshold">Threshold: <strong id="kpi-threshold-val">75</strong></div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">🌡️</div>
+          <div class="kpi-body">
+            <div class="kpi-label">Temperature</div>
+            <div class="kpi-big" id="kpi-temp">—</div>
+            <div class="kpi-trend" id="kpi-temp-trend"></div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">💧</div>
+          <div class="kpi-body">
+            <div class="kpi-label">Humidity</div>
+            <div class="kpi-big" id="kpi-humidity">—</div>
+            <div class="kpi-trend" id="kpi-humidity-trend"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chart -->
+      <div class="card chart-card">
+        <div class="card-header">
+          <h3>THI Monitoring Over Time (All Trucks)</h3>
+        </div>
+        <div class="chart-container">
+          <canvas id="chart-thi-main"></canvas>
+        </div>
+        <div class="chart-tabs">
+          <button class="chart-tab active" data-chart="thi">THI</button>
+          <button class="chart-tab" data-chart="temperature">Temperature (°C)</button>
+          <button class="chart-tab" data-chart="humidity">Humidity (%)</button>
+        </div>
+      </div>
+
+      <!-- Bottom Row -->
+      <div class="dashboard-bottom-row">
+        <div class="card trucks-exceeding-card">
+          <h3>Trucks Exceeding Threshold</h3>
+          <div class="trucks-exceeding-body">
+            <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="var(--text-muted)" stroke-width="1.5"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+            <div class="exceeding-count">
+              <span class="big-number" id="exceeding-count">0</span>
+              <span class="small-text">of <span id="total-trucks-count">0</span> trucks</span>
+            </div>
+          </div>
+          <button class="btn btn-outline btn-block" id="btn-view-all-trucks">View All Trucks</button>
+        </div>
+        <div class="card per-truck-breakdown-card">
+          <h3>Per-Truck THI Breakdown</h3>
+          <div id="per-truck-breakdown">
+            <div class="empty-state-small">No data</div>
+          </div>
+          <button class="btn btn-outline btn-block" id="btn-view-all-trucks-2">View All Trucks</button>
+        </div>
+      </div>
+
+      <!-- Truck Sensor Table -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Truck Sensor Table</h3>
+        </div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>TRUCK ID</th>
+                <th>DRIVER</th>
+                <th>ZONE</th>
+                <th>CURRENT THI</th>
+                <th>TEMP (°C)</th>
+                <th>HUMIDITY (%)</th>
+                <th>THI STATUS</th>
+                <th>LAST UPDATED</th>
+                <th>ACTION</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-dashboard-sensors">
+            </tbody>
+          </table>
+          <div class="empty-state-small" id="empty-dashboard-sensors">No sensor data yet</div>
+        </div>
+        <div class="table-footer">
+          <button class="btn btn-outline" id="btn-view-all-trucks-3">View All Trucks</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====== PAGE: THI Monitoring ====== -->
+    <section class="page" id="page-thi-monitoring">
+      <div class="filter-bar">
+        <select id="filter-thi-truck" class="filter-select">
+          <option value="">All Trucks</option>
+        </select>
+        <select id="filter-thi-status" class="filter-select">
+          <option value="">All Status</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+        <select id="filter-thi-zone" class="filter-select">
+          <option value="">All Zones</option>
+          <option value="zone1">Zone 1</option>
+          <option value="zone2">Zone 2</option>
+          <option value="zone3">Zone 3</option>
+          <option value="zone4">Zone 4</option>
+        </select>
+        <button class="filter-tab active" data-metric="thi">THI</button>
+        <button class="filter-tab" data-metric="temperature">Temperature</button>
+        <button class="filter-tab" data-metric="humidity">Humidity</button>
+        <div class="search-input-wrapper">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="search-thi" class="search-input" placeholder="Search Truck ID...">
+        </div>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-label">Fleet Average THI</div>
+          <div class="kpi-big" id="kpi-fleet-avg-thi">—</div>
+          <div class="kpi-sub" id="kpi-fleet-avg-status">No data</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Highest THI Recorded</div>
+          <div class="kpi-big" id="kpi-highest-thi">—</div>
+          <div class="kpi-sub" id="kpi-highest-thi-truck">No data</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Trucks Exceeding Threshold</div>
+          <div class="kpi-big" id="kpi-thi-exceeding">—</div>
+          <div class="kpi-sub">Threshold set at <span id="kpi-thi-threshold">75</span></div>
+        </div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="card-header">
+          <h3>THI Monitoring Over Time (All Trucks)</h3>
+        </div>
+        <div class="chart-container">
+          <canvas id="chart-thi-monitoring"></canvas>
+        </div>
+        <div class="chart-tabs">
+          <button class="chart-tab active" data-chart="thi">THI</button>
+          <button class="chart-tab" data-chart="temperature">Temperature (°C)</button>
+          <button class="chart-tab" data-chart="humidity">Humidity (%)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Truck Sensor Table</h3>
+        </div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>TRUCK ID</th>
+                <th>DRIVER</th>
+                <th>ZONE</th>
+                <th>CURRENT THI</th>
+                <th>TEMP (°C)</th>
+                <th>HUMIDITY (%)</th>
+                <th>THI STATUS</th>
+                <th>LAST UPDATED</th>
+                <th>ACTION</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-thi-sensors">
+            </tbody>
+          </table>
+          <div class="empty-state-small" id="empty-thi-sensors">No sensor data yet</div>
+        </div>
+        <div class="table-footer">
+          <button class="btn btn-outline" id="btn-view-all-thi">View All Trucks</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====== PAGE: Alerts ====== -->
+    <section class="page" id="page-alerts">
+      <div class="filter-bar">
+        <div class="filter-tabs-inline">
+          <button class="filter-tab active" data-level="">All</button>
+          <button class="filter-tab" data-level="critical">Critical</button>
+          <button class="filter-tab" data-level="warning">Warning</button>
+          <button class="filter-tab" data-level="info">Info</button>
+        </div>
+        <select id="filter-alert-truck" class="filter-select">
+          <option value="">All Trucks</option>
+        </select>
+        <div class="date-range" id="alert-date-range">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>May 20, 2024 - May 20, 2024</span>
+        </div>
+        <select id="filter-alert-zone" class="filter-select">
+          <option value="">All Zones</option>
+        </select>
+      </div>
+
+      <div class="alerts-actions-bar">
+        <span class="alerts-summary-text" id="alerts-summary-text">Showing 0 alerts</span>
+        <button class="btn btn-outline btn-sm" id="btn-mark-all-read">Mark All as Read</button>
+        <button class="btn btn-outline btn-sm" id="btn-export-alerts">Export Data</button>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi-card kpi-critical">
+          <div class="kpi-icon-large">⚠️</div>
+          <div class="kpi-label">Critical Alerts</div>
+          <div class="kpi-big" id="kpi-critical-count">0</div>
+        </div>
+        <div class="kpi-card kpi-warning">
+          <div class="kpi-icon-large">⚠️</div>
+          <div class="kpi-label">Warning Alerts</div>
+          <div class="kpi-big" id="kpi-warning-count">0</div>
+        </div>
+        <div class="kpi-card kpi-info">
+          <div class="kpi-icon-large">ℹ️</div>
+          <div class="kpi-label">Info Alerts</div>
+          <div class="kpi-big" id="kpi-info-count">0</div>
+        </div>
+      </div>
+
+      <div class="alerts-grid">
+        <div class="card alerts-feed-card">
+          <div class="card-header">
+            <h3>Alerts Feed</h3>
+          </div>
+          <div class="alerts-feed" id="alerts-feed">
+            <div class="empty-state-small">No alerts</div>
+          </div>
+        </div>
+        <div class="card alerts-analytics-card">
+          <div class="card-header">
+            <h3>Alert Analytics</h3>
+          </div>
+          <div class="chart-container-small">
+            <canvas id="chart-alerts"></canvas>
+          </div>
+          <div class="top-alerting-trucks" id="top-alerting-trucks">
+            <h4>Top Alerting Trucks</h4>
+          </div>
+        </div>
+      </div>
+
+      <div class="card alert-thresholds-card">
+        <div class="card-header"><h3>Alert Thresholds</h3></div>
+        <div class="alert-thresholds-form">
+          <div class="form-group-inline">
+            <label>THI Threshold</label>
+            <input type="number" id="alert-thi-threshold" value="75" min="0" max="100">
+          </div>
+          <div class="form-group-inline">
+            <label>Low Water Level</label>
+            <input type="number" id="alert-water-threshold" value="20" min="0" max="100">
+            <span class="form-suffix">% alerts trigger below warning level</span>
+          </div>
+          <div class="form-group-inline">
+            <label>Notification Recipients</label>
+            <input type="email" id="alert-notification-email" placeholder="admin@chixmist.com">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====== PAGE: Trips ====== -->
+    <section class="page" id="page-trips">
+      <div class="filter-bar">
+        <select id="filter-trip-truck" class="filter-select">
+          <option value="">All Trucks</option>
+        </select>
+        <select id="filter-trip-driver" class="filter-select">
+          <option value="">All Drivers</option>
+        </select>
+        <select id="filter-trip-status" class="filter-select">
+          <option value="">All Status</option>
+          <option value="in_progress">In Progress</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+        <button class="btn btn-primary" id="btn-add-trip">+ Add New Trip</button>
+        <button class="btn btn-outline" id="btn-export-trips">Export Data</button>
+        <div class="date-range">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>May 20, 2024 - May 20, 2024</span>
+        </div>
+        <div class="search-input-wrapper">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="search-trips" class="search-input" placeholder="Searching Truck ID or Driver Name...">
+        </div>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-icon">🚚</div>
+          <div class="kpi-label">Total Trips Today</div>
+          <div class="kpi-big" id="kpi-total-trips">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">▶️</div>
+          <div class="kpi-label">In Progress</div>
+          <div class="kpi-big" id="kpi-in-progress-trips">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">✅</div>
+          <div class="kpi-label">Completed</div>
+          <div class="kpi-big" id="kpi-completed-trips">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">❌</div>
+          <div class="kpi-label">Cancelled</div>
+          <div class="kpi-big" id="kpi-cancelled-trips">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>TRUCK ID</th>
+                <th>DRIVER</th>
+                <th>FROM (ORIGIN)</th>
+                <th>TO (DESTINATION)</th>
+                <th>START TIME</th>
+                <th>END TIME</th>
+                <th>AVG TEMP (°C)</th>
+                <th>AVG HUMIDITY (%)</th>
+                <th>STATUS</th>
+                <th>ACTION</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-trips">
+            </tbody>
+          </table>
+          <div class="empty-state-small" id="empty-trips">No trips recorded yet</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====== PAGE: Drivers ====== -->
+    <section class="page" id="page-drivers">
+      <div class="filter-bar">
+        <select id="filter-driver-status" class="filter-select">
+          <option value="">All Status</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+        <select id="filter-driver-truck" class="filter-select">
+          <option value="">All Trucks</option>
+        </select>
+        <select id="filter-driver-operator" class="filter-select">
+          <option value="">All Operators</option>
+        </select>
+        <div class="search-input-wrapper">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="search-drivers" class="search-input" placeholder="Search Driver Name...">
+        </div>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-icon">👥</div>
+          <div class="kpi-label">Total Drivers</div>
+          <div class="kpi-big" id="kpi-total-drivers">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">✅</div>
+          <div class="kpi-label">Active Drivers</div>
+          <div class="kpi-big" id="kpi-active-drivers">0</div>
+          <div class="kpi-sub">On trip or at base</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">🚫</div>
+          <div class="kpi-label">Unassigned Drivers</div>
+          <div class="kpi-big" id="kpi-unassigned-drivers">0</div>
+          <div class="kpi-sub">No assigned truck</div>
+        </div>
+      </div>
+
+      <div class="drivers-grid" id="drivers-grid">
+        <div class="empty-state-small" id="empty-drivers">No drivers registered yet</div>
+      </div>
+
+      <!-- Add New Driver Form -->
+      <div class="card add-driver-card">
+        <h3>Add New Driver</h3>
+        <form id="form-add-driver" class="add-driver-form">
+          <div class="driver-avatar-placeholder">
+            <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="var(--text-muted)" stroke-width="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+          <div class="driver-form-fields">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Name</label>
+                <input type="text" id="driver-name" required>
+              </div>
+              <div class="form-group">
+                <label>Phone</label>
+                <input type="tel" id="driver-phone">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Address</label>
+                <input type="text" id="driver-address">
+              </div>
+              <div class="form-group">
+                <label>Age</label>
+                <input type="number" id="driver-age" min="18" max="100">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Contact Number</label>
+                <input type="tel" id="driver-contact">
+              </div>
+              <div class="form-group">
+                <label>ID No.</label>
+                <input type="text" id="driver-id-no">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Assigned Truck</label>
+                <select id="driver-assigned-truck">
+                  <option value="">None</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Employee ID</label>
+                <input type="text" id="driver-employee-id" required>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Add Driver</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ====== PAGE: Settings ====== -->
+    <section class="page" id="page-settings">
+      <div class="settings-grid">
+        <div class="settings-left">
+          <div class="card">
+            <h3>Preferences</h3>
+            <div class="settings-form">
+              <div class="form-group">
+                <label>Temperature & Humidity Units</label>
+                <select id="setting-units">
+                  <option value="celsius">°C</option>
+                  <option value="fahrenheit">°F</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>App Language</label>
+                <select id="setting-language">
+                  <option value="en">English</option>
+                  <option value="fil">Filipino</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Push Notifications</label>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="setting-notifications" checked>
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Alert Thresholds</h3>
+            <div class="settings-form">
+              <div class="form-group-inline">
+                <label>THI Threshold</label>
+                <input type="number" id="setting-thi-threshold" value="75" min="0" max="100">
+                <span class="form-suffix">alerts trigger above this value</span>
+              </div>
+              <div class="form-group-inline">
+                <label>Low Water Level</label>
+                <input type="number" id="setting-water-level" value="20" min="0" max="100">
+                <span class="form-suffix">% alerts trigger below warning level</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Account</h3>
+            <div class="account-section">
+              <div class="account-avatar">
+                <svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="var(--text-muted)" stroke-width="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <a href="#" class="change-photo-link" id="btn-change-photo">Change Photo</a>
+              </div>
+              <div class="account-form">
+                <div class="form-group">
+                  <label>Admin Name</label>
+                  <input type="text" id="account-name" value="Ronaldo Palos">
+                </div>
+                <div class="form-group">
+                  <label>Address</label>
+                  <input type="text" id="account-address" value="Cagayan de Oro City, Philippines">
+                </div>
+                <div class="form-group">
+                  <label>Age</label>
+                  <input type="number" id="account-age" value="35">
+                </div>
+                <div class="form-group">
+                  <label>Contact Number</label>
+                  <input type="tel" id="account-contact" value="0906******">
+                </div>
+                <div class="form-actions">
+                  <button class="btn btn-outline btn-block" id="btn-change-password">Change Password</button>
+                  <button class="btn btn-outline btn-block" id="btn-logout-settings">Logout</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-right">
+          <div class="card">
+            <div class="card-header">
+              <h3>My Trucks</h3>
+              <button class="btn btn-primary btn-sm" id="btn-add-truck-settings">+ Add New Truck</button>
+            </div>
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Truck ID</th>
+                    <th>Name</th>
+                    <th>Assigned Driver</th>
+                    <th>Last Trip</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-settings-trucks">
+                </tbody>
+              </table>
+              <div class="empty-state-small" id="empty-settings-trucks">No trucks registered</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-save-bar">
+        <button class="btn btn-primary" id="btn-save-settings">Save Changes</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Add Trip -->
+  <div class="modal-overlay" id="modal-add-trip">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Add New Trip</h3>
+        <button class="modal-close" data-close="modal-add-trip">&times;</button>
+      </div>
+      <form id="form-add-trip">
+        <div class="form-group">
+          <label>Truck</label>
+          <select id="trip-truck" required>
+            <option value="">Select truck</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Driver</label>
+          <select id="trip-driver" required>
+            <option value="">Select driver</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Start Time</label>
+            <input type="datetime-local" id="trip-start" required>
+          </div>
+          <div class="form-group">
+            <label>End Time (optional)</label>
+            <input type="datetime-local" id="trip-end">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Chicken Count</label>
+            <input type="number" id="trip-chickens" min="0">
+          </div>
+          <div class="form-group">
+            <label>Departure Weight (kg)</label>
+            <input type="number" id="trip-dep-weight" min="0" step="0.1">
+          </div>
+          <div class="form-group">
+            <label>Arrival Weight (kg)</label>
+            <input type="number" id="trip-arr-weight" min="0" step="0.1">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="trip-status">
+            <option value="in_progress">In Progress</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-close="modal-add-trip">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Trip</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add Truck -->
+  <div class="modal-overlay" id="modal-add-truck">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Add Truck</h3>
+        <button class="modal-close" data-close="modal-add-truck">&times;</button>
+      </div>
+      <form id="form-add-truck">
+        <div class="form-group">
+          <label>Plate Number</label>
+          <input type="text" id="truck-plate" required placeholder="e.g. TRK-0789">
+        </div>
+        <div class="form-group">
+          <label>Truck Name</label>
+          <input type="text" id="truck-name" placeholder="e.g. Eagle 1">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-close="modal-add-truck">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Truck</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container"></div>
+</body>
+</html>

@@ -29,7 +29,9 @@ for (const line of envFile.split('\n')) {
 
 const API_KEY = env.VITE_FIREBASE_API_KEY
 const PROJECT = env.VITE_FIREBASE_PROJECT_ID
-const DEFAULT_PASSWORD = 'REDACTED_DEFAULT_PASSWORD'
+// Never hardcode credentials. Provide ADMIN_DEFAULT_PASSWORD in the environment
+// (e.g. set it in your shell) or a random one is generated for this run.
+const DEFAULT_PASSWORD = process.env.ADMIN_DEFAULT_PASSWORD || randomBytes(12).toString('base64url')
 
 const ADMINS = [
   { email: 'vdangazom@gmail.com', first_name: 'Admin', last_name: 'Van' },

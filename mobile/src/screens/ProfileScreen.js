@@ -29,12 +29,12 @@ export default function ProfileScreen() {
 
   const plate = truck?.plate_number || truck?.id || '--';
   const fullName =
-    myDriver?.name ||
     `${userProfile?.first_name || userProfile?.firstName || ''} ${
       userProfile?.last_name || userProfile?.lastName || ''
     }`.trim() ||
-    'Driver';
-  const email = myDriver?.email || userProfile?.username || '--';
+    myDriver?.name ||
+    'Operator';
+  const email = userProfile?.username || myDriver?.email || currentUser?.email || '--';
 
   const initials = fullName
     .split(' ')
@@ -112,16 +112,18 @@ export default function ProfileScreen() {
         </View>
         <Text style={styles.name}>{fullName}</Text>
         <Text style={styles.email}>{email}</Text>
-        <View style={styles.roleRow}>
-          <View style={[styles.roleBadge, { backgroundColor: COLORS.infoBg }]}>
-            <Text style={[styles.roleText, { color: COLORS.info }]}>Driver</Text>
+          <View style={styles.roleRow}>
+            <View style={[styles.roleBadge, { backgroundColor: COLORS.infoBg }]}>
+              <Text style={[styles.roleText, { color: COLORS.info }]}>
+                {userProfile?.role === 'admin' || userProfile?.role === 'bf_staff' ? 'Admin' : 'Operator'}
+              </Text>
+            </View>
+            {canEdit && (
+              <TouchableOpacity style={styles.editBtn} onPress={openEdit}>
+                <Text style={styles.editBtnText}>Edit Driver Profile</Text>
+              </TouchableOpacity>
+            )}
           </View>
-          {canEdit && (
-            <TouchableOpacity style={styles.editBtn} onPress={openEdit}>
-              <Text style={styles.editBtnText}>Edit Profile</Text>
-            </TouchableOpacity>
-          )}
-        </View>
       </View>
 
       {/* Assigned Truck */}
@@ -177,7 +179,7 @@ export default function ProfileScreen() {
         <Text style={styles.logoutText}>Log Out</Text>
       </TouchableOpacity>
 
-      <Text style={styles.version}>ChixMist Driver v1.0</Text>
+      <Text style={styles.version}>ChixMist Operator v1.0</Text>
 
       {/* Edit Profile Modal */}
       <Modal

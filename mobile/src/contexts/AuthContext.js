@@ -28,38 +28,48 @@ export function AuthProvider({ children }) {
     return cred;
   }
 
-  async function signUp(email, password, profile) {
+  async function signUp(email, password, profile = {}) {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     const uid = cred.user.uid;
+    const role = profile.role || 'operator';
+
     await setDoc(doc(db, 'users', uid), {
       username: email,
-      first_name: profile.firstName || '',
-      last_name: profile.lastName || '',
-      contact_number: profile.contactNumber || '',
-      role: 'driver',
+      first_name: profile.firstName || profile.first_name || '',
+      last_name: profile.lastName || profile.last_name || '',
+      contact_number: profile.contactNumber || profile.contact_number || '',
+      role,
       created_at: serverTimestamp(),
       updated_at: serverTimestamp(),
       deleted: false,
     });
-    await setDoc(doc(db, 'drivers', uid), {
-      name: `${profile.firstName || ''} ${profile.lastName || ''}`.trim(),
-      email,
-      phone: profile.contactNumber || '',
-      contact: profile.contactNumber || '',
-      employee_id: '',
-      assigned_truck_id: '',
-      user_id: uid,
-      address: '',
-      age: 0,
-      id_no: '',
-      created_at: serverTimestamp(),
-      updated_at: serverTimestamp(),
-      deleted: false,
-    });
+
+    if (role === 'driver') {
+      await setDoc(doc(db, 'drivers', uid), {
+        name: `${profile.firstName || profile.first_name || ''} ${profile.lastName || profile.last_name || ''}`.trim(),
+        email,
+        phone: profile.contactNumber || profile.contact_number || '',
+        contact: profile.contactNumber || profile.contact_number || '',
+        employee_id: profile.employee_id || '',
+        assigned_truck_id: profile.assigned_truck_id || '',
+        user_id: uid,
+        address: profile.address || '',
+        age: parseInt(profile.age) || 0,
+        id_no: profile.idNo || profile.id_no || '',
+        created_at: serverTimestamp(),
+        updated_at: serverTimestamp(),
+        deleted: false,
+      });
+    }
+
     setUserProfile({
       id: uid,
+      username: email,
+      first_name: profile.firstName || profile.first_name || '',
+      last_name: profile.lastName || profile.last_name || '',
+      contact_number: profile.contactNumber || profile.contact_number || '',
+      role,
       ...profile,
-      role: 'driver',
     });
     return cred;
   }
@@ -76,6 +86,8 @@ export function AuthProvider({ children }) {
         const snap = await getDoc(doc(db, 'users', user.uid));
         if (snap.exists()) {
           setUserProfile({ id: snap.id, ...snap.data() });
+        } else {
+          setUserProfile(null);
         }
       } else {
         setUserProfile(null);
@@ -88,6 +100,9 @@ export function AuthProvider({ children }) {
   const value = {
     currentUser,
     userProfile,
+    isAdmin: userProfile?.role === 'admin' || userProfile?.role === 'bf_staff',
+    isDriver: userProfile?.role === 'driver',
+    isOperator: userProfile?.role === 'operator' || userProfile?.role === 'admin' || userProfile?.role === 'bf_staff',
     signIn,
     signUp,
     signOut,

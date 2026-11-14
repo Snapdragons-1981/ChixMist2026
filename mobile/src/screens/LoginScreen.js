@@ -45,8 +45,8 @@ export default function LoginScreen({ navigation }) {
       >
         <View style={styles.header}>
           <Text style={styles.logo}>🐔</Text>
-          <Text style={styles.title}>ChixMist</Text>
-          <Text style={styles.subtitle}>Driver Portal</Text>
+          <Text style={styles.title}>CHIXMIST</Text>
+          <Text style={styles.subtitle}>Operator Portal</Text>
         </View>
 
         <View style={styles.form}>

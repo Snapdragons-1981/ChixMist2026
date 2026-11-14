@@ -1,8 +1,37 @@
-node_modules
-dist
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+.expo/
+web-build/
+
+# Environment / secrets
 .env
-.env.local
+.env.*
+!.env.example
+secrets.h
+
+# Local tooling
+.vercel/
+.firebase/
+firebase-debug.log
+*.log
 devlog.txt
 vite-server.log
-.vercel
-.env*
+
+# Mobile native project + signing material (regenerate with `npx expo prebuild`)
+mobile/android/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# OS / editor
+.DS_Store
+Thumbs.db
