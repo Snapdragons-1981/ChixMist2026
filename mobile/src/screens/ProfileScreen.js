@@ -9,32 +9,36 @@ import {
   TextInput,
   StyleSheet,
 } from 'react-native';
-import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../utils/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useTruck } from '../contexts/TruckContext';
 import { COLORS, FONT, SPACING, SHADOW } from '../utils/theme';
 
+function roleLabel(role) {
+  if (role === 'admin') return 'Admin';
+  if (role === 'operator') return 'Operator';
+  if (role === 'driver') return 'Driver';
+  return 'Operator';
+}
+
 export default function ProfileScreen() {
-  const { currentUser, userProfile, signOut } = useAuth();
-  const { truck, driver, drivers } = useTruck();
+  const { currentUser, userProfile, signOut, updateProfile } = useAuth();
+  const { truck, myDriver } = useTruck();
 
-  const myDriver =
-    currentUser && driver?.user_id === currentUser.uid
-      ? driver
-      : currentUser
-      ? drivers.find((d) => d.user_id === currentUser.uid) || null
-      : null;
-  const canEdit = !!myDriver;
+  const canEdit = !!userProfile;
 
-  const plate = truck?.plate_number || truck?.id || '--';
+  const plate = truck?.plate_number || truck?.code || '--';
   const fullName =
-    `${userProfile?.first_name || userProfile?.firstName || ''} ${
-      userProfile?.last_name || userProfile?.lastName || ''
-    }`.trim() ||
-    myDriver?.name ||
-    'Operator';
-  const email = userProfile?.username || myDriver?.email || currentUser?.email || '--';
+    userProfile?.full_name || myDriver?.name || 'Operator';
+  const email =
+    userProfile?.email || currentUser?.email || myDriver?.email || '--';
+  const contact =
+    userProfile?.contact_number || myDriver?.contact || '--';
+  const address = userProfile?.address || myDriver?.address || '--';
+  const age = userProfile?.age ?? myDriver?.age ?? '--';
+  const idNumber =
+    userProfile?.id_number || myDriver?.id_no || '--';
+  const employeeId =
+    userProfile?.employee_id || myDriver?.employee_id || '--';
 
   const initials = fullName
     .split(' ')
@@ -44,6 +48,7 @@ export default function ProfileScreen() {
     .toUpperCase();
 
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     name: '',
     phone: '',
@@ -53,13 +58,18 @@ export default function ProfileScreen() {
   });
 
   function openEdit() {
-    if (!myDriver) return;
+    if (!canEdit) return;
     setForm({
-      name: myDriver?.name || '',
-      phone: myDriver?.contact || myDriver?.phone || '',
-      address: myDriver?.address || '',
-      age: myDriver?.age ? String(myDriver.age) : '',
-      id_no: myDriver?.id_no || '',
+      name: userProfile?.full_name || myDriver?.name || '',
+      phone: userProfile?.contact_number || myDriver?.contact || '',
+      address: userProfile?.address || myDriver?.address || '',
+      age:
+        userProfile?.age != null
+          ? String(userProfile.age)
+          : myDriver?.age
+          ? String(myDriver.age)
+          : '',
+      id_no: userProfile?.id_number || myDriver?.id_no || '',
     });
     setEditing(true);
   }
@@ -69,21 +79,22 @@ export default function ProfileScreen() {
       Alert.alert('Error', 'Name is required.');
       return;
     }
+    const parsedAge = parseInt(form.age, 10);
+    setSaving(true);
     try {
-      await updateDoc(doc(db, 'drivers', myDriver.id), {
-        name: form.name.trim(),
-        phone: form.phone.trim(),
-        contact: form.phone.trim(),
-        address: form.address.trim(),
-        age: parseInt(form.age, 10) || 0,
-        id_no: form.id_no.trim(),
-        updated_at: serverTimestamp(),
+      await updateProfile({
+        full_name: form.name.trim(),
+        contact_number: form.phone.trim() || null,
+        address: form.address.trim() || null,
+        age: Number.isFinite(parsedAge) ? parsedAge : null,
+        id_number: form.id_no.trim() || null,
       });
       setEditing(false);
       Alert.alert('Success', 'Profile updated.');
     } catch (err) {
       Alert.alert('Update Failed', err.message || 'Could not update profile.');
     }
+    setSaving(false);
   }
 
   function handleLogout() {
@@ -105,28 +116,26 @@ export default function ProfileScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Profile Card */}
       <View style={styles.profileCard}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials}</Text>
+          <Text style={styles.avatarText}>{initials || 'U'}</Text>
         </View>
         <Text style={styles.name}>{fullName}</Text>
         <Text style={styles.email}>{email}</Text>
-          <View style={styles.roleRow}>
-            <View style={[styles.roleBadge, { backgroundColor: COLORS.infoBg }]}>
-              <Text style={[styles.roleText, { color: COLORS.info }]}>
-                {userProfile?.role === 'admin' || userProfile?.role === 'bf_staff' ? 'Admin' : 'Operator'}
-              </Text>
-            </View>
-            {canEdit && (
-              <TouchableOpacity style={styles.editBtn} onPress={openEdit}>
-                <Text style={styles.editBtnText}>Edit Driver Profile</Text>
-              </TouchableOpacity>
-            )}
+        <View style={styles.roleRow}>
+          <View style={[styles.roleBadge, { backgroundColor: COLORS.infoBg }]}>
+            <Text style={[styles.roleText, { color: COLORS.info }]}>
+              {roleLabel(userProfile?.role)}
+            </Text>
           </View>
+          {canEdit && (
+            <TouchableOpacity style={styles.editBtn} onPress={openEdit}>
+              <Text style={styles.editBtnText}>Edit Profile</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
-      {/* Assigned Truck */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Assigned Truck</Text>
         <View style={styles.infoCard}>
@@ -139,33 +148,34 @@ export default function ProfileScreen() {
             <Text style={styles.infoValue}>{truck?.name || '--'}</Text>
           </View>
           <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Truck Code</Text>
+            <Text style={styles.infoValue}>{truck?.code || '--'}</Text>
+          </View>
+          <View style={[styles.infoRow, { borderBottomWidth: 0 }]}>
             <Text style={styles.infoLabel}>Employee ID</Text>
-            <Text style={styles.infoValue}>{myDriver?.employee_id || '--'}</Text>
+            <Text style={styles.infoValue}>{employeeId}</Text>
           </View>
         </View>
       </View>
 
-      {/* Driver Details */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Driver Information</Text>
+        <Text style={styles.sectionTitle}>Personal Information</Text>
         <View style={styles.infoCard}>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Contact Number</Text>
-            <Text style={styles.infoValue}>
-              {myDriver?.contact || myDriver?.phone || '--'}
-            </Text>
+            <Text style={styles.infoValue}>{contact}</Text>
           </View>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Address</Text>
-            <Text style={styles.infoValue}>{myDriver?.address || '--'}</Text>
+            <Text style={styles.infoValue}>{address}</Text>
           </View>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Age</Text>
-            <Text style={styles.infoValue}>{myDriver?.age || '--'}</Text>
+            <Text style={styles.infoValue}>{age}</Text>
           </View>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>ID Number</Text>
-            <Text style={styles.infoValue}>{myDriver?.id_no || '--'}</Text>
+            <Text style={styles.infoValue}>{idNumber}</Text>
           </View>
           <View style={[styles.infoRow, { borderBottomWidth: 0 }]}>
             <Text style={styles.infoLabel}>Email</Text>
@@ -174,14 +184,12 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      {/* Logout */}
       <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
         <Text style={styles.logoutText}>Log Out</Text>
       </TouchableOpacity>
 
       <Text style={styles.version}>ChixMist Operator v1.0</Text>
 
-      {/* Edit Profile Modal */}
       <Modal
         visible={editing}
         transparent
@@ -191,7 +199,9 @@ export default function ProfileScreen() {
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Edit Profile</Text>
-            <Text style={styles.modalSub}>These details show on the ChixMist dashboard.</Text>
+            <Text style={styles.modalSub}>
+              These details show on the ChixMist dashboard.
+            </Text>
 
             <Text style={styles.label}>Full Name *</Text>
             <TextInput
@@ -249,11 +259,18 @@ export default function ProfileScreen() {
               <TouchableOpacity
                 style={styles.cancelBtn}
                 onPress={() => setEditing(false)}
+                disabled={saving}
               >
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                <Text style={styles.saveBtnText}>Save</Text>
+              <TouchableOpacity
+                style={[styles.saveBtn, saving && { opacity: 0.6 }]}
+                onPress={handleSave}
+                disabled={saving}
+              >
+                <Text style={styles.saveBtnText}>
+                  {saving ? 'Saving...' : 'Save'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>

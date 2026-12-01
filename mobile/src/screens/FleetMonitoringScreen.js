@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
   RefreshControl,
+  TouchableOpacity,
 } from 'react-native';
 import { useTruck } from '../contexts/TruckContext';
-import { classifyTHI } from '../utils/thi';
-import { timeAgo, toDate } from '../utils/helpers';
+import { classifyTHI, classifyTruck, THI_CAUTION_MIN } from '../utils/thi';
+import { timeAgo } from '../utils/helpers';
 import { COLORS, FONT, SPACING, SHADOW } from '../utils/theme';
 
 function KPICard({ label, value, sub, borderColor }) {
@@ -54,24 +55,27 @@ function ZoneRow({ zone }) {
 }
 
 export default function FleetMonitoringScreen() {
-  const { truck, truckReadings, zones, zoneLatest, avgTHI } = useTruck();
+  const { truck, trucks, selectedTruckId, setSelectedTruckId, zones, zoneLatest, avgTHI, refresh } = useTruck();
   const [refreshing, setRefreshing] = React.useState(false);
 
   const onRefresh = React.useCallback(() => {
     setRefreshing(true);
+    refresh();
     setTimeout(() => setRefreshing(false), 800);
-  }, []);
+  }, [refresh]);
 
   const zoneVals = Object.values(zoneLatest || {}).filter((z) => typeof z.THI === 'number');
   const highestReading = zoneVals.reduce((a, b) => (a.THI > b.THI ? a : b), { THI: 0 });
 
-  const plate = truck?.plate_number || truck?.id || '--';
+  const plate = truck?.plate_number || truck?.code || truck?.id || '--';
 
+  const hotZones = zones.filter((z) => z.THI >= THI_CAUTION_MIN).length;
+  const truckStatus = classifyTruck(hotZones);
   const mistingStatus =
-    avgTHI >= 29
+    truckStatus === 'extreme'
       ? { text: 'ACTIVE — Severe heat stress detected', color: COLORS.extreme }
-      : avgTHI >= 26
-      ? { text: 'STANDBY — Caution range, misting triggers on Red', color: COLORS.caution }
+      : truckStatus === 'caution'
+      ? { text: 'STANDBY — Caution range, misting may trigger', color: COLORS.caution }
       : { text: 'OFF — Conditions optimal', color: COLORS.optimal };
 
   if (!truck) {
@@ -80,7 +84,7 @@ export default function FleetMonitoringScreen() {
         <Text style={styles.emptyIcon}>🚚</Text>
         <Text style={styles.emptyTitle}>No truck configured yet</Text>
         <Text style={styles.emptyText}>
-          Add your truck in Settings to start monitoring.
+          Contact your administrator to assign a truck.
         </Text>
       </View>
     );
@@ -95,15 +99,37 @@ export default function FleetMonitoringScreen() {
       <View style={styles.truckHeader}>
         <View>
           <Text style={styles.plate}>{plate}</Text>
-          <Text style={styles.subtle}>{zones.length}/4 zones reporting</Text>
+          <Text style={styles.subtle}>{zones.length}/{truck?.zones || 4} zones reporting</Text>
         </View>
       </View>
+
+      {trucks.length > 1 && (
+        <View style={styles.truckPicker}>
+          <Text style={styles.truckPickerLabel}>Truck</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {trucks.map((t) => {
+              const active = t.id === selectedTruckId;
+              return (
+                <TouchableOpacity
+                  key={t.id}
+                  style={[styles.truckChip, active && styles.truckChipActive]}
+                  onPress={() => setSelectedTruckId(t.id)}
+                >
+                  <Text style={[styles.truckChipText, active && styles.truckChipTextActive]}>
+                    {t.code || t.plate_number || t.id}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
 
       <View style={styles.kpiGrid}>
         <KPICard
           label="Average THI"
           value={avgTHI > 0 ? Math.round(avgTHI) : '--'}
-          sub={avgTHI > 0 ? classifyTHI(avgTHI) : 'No data'}
+          sub={zones.length > 0 ? `${truckStatus} · ${hotZones} hot zone(s)` : 'No data'}
         />
         <KPICard
           label="Highest THI Recorded"
@@ -172,6 +198,12 @@ const styles = StyleSheet.create({
   truckHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.lg },
   plate: { fontSize: FONT.xl, fontWeight: FONT.bold, color: COLORS.text },
   subtle: { fontSize: FONT.sm, color: COLORS.textSecondary, marginTop: 2 },
+  truckPicker: { marginBottom: SPACING.lg },
+  truckPickerLabel: { fontSize: FONT.xs, color: COLORS.textMuted, marginBottom: SPACING.xs, fontWeight: FONT.semi, textTransform: 'uppercase' },
+  truckChip: { paddingHorizontal: SPACING.md, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, marginRight: SPACING.sm },
+  truckChipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  truckChipText: { color: COLORS.textSecondary, fontSize: FONT.xs, fontWeight: FONT.semi },
+  truckChipTextActive: { color: COLORS.white },
   kpiGrid: { gap: SPACING.md, marginBottom: SPACING.lg },
   kpiCard: { backgroundColor: COLORS.card, borderRadius: 12, padding: SPACING.lg, ...SHADOW },
   kpiLabel: { fontSize: FONT.xs, fontWeight: FONT.semi, color: COLORS.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 },

@@ -1,12 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import {
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signOut as firebaseSignOut,
-} from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db } from '../utils/firebase';
+import { supabase } from '../utils/supabase';
 
 const AuthContext = createContext(null);
 
@@ -14,98 +7,146 @@ export function useAuth() {
   return useContext(AuthContext);
 }
 
+function withUid(user) {
+  return user ? { ...user, uid: user.id } : null;
+}
+
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  async function signIn(email, password) {
-    const cred = await signInWithEmailAndPassword(auth, email, password);
-    const snap = await getDoc(doc(db, 'users', cred.user.uid));
-    if (snap.exists()) {
-      setUserProfile({ id: snap.id, ...snap.data() });
+  async function loadProfile(user) {
+    if (!user) {
+      setUserProfile(null);
+      return null;
     }
-    return cred;
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (error) {
+      console.warn('[profiles] load error:', error.message);
+      setUserProfile(null);
+      return null;
+    }
+    setUserProfile(data ?? null);
+    return data;
+  }
+
+  async function signIn(email, password) {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    if (error) throw new Error(error.message);
+    if (data.user) {
+      setCurrentUser(withUid(data.user));
+      await loadProfile(data.user);
+    }
+    return data;
   }
 
   async function signUp(email, password, profile = {}) {
-    const cred = await createUserWithEmailAndPassword(auth, email, password);
-    const uid = cred.user.uid;
-    const role = profile.role || 'operator';
-
-    await setDoc(doc(db, 'users', uid), {
-      username: email,
-      first_name: profile.firstName || profile.first_name || '',
-      last_name: profile.lastName || profile.last_name || '',
-      contact_number: profile.contactNumber || profile.contact_number || '',
-      role,
-      created_at: serverTimestamp(),
-      updated_at: serverTimestamp(),
-      deleted: false,
+    const fullName = `${profile.firstName || ''} ${profile.lastName || ''}`.trim();
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        data: { full_name: fullName },
+      },
     });
+    if (error) throw new Error(error.message);
 
-    if (role === 'driver') {
-      await setDoc(doc(db, 'drivers', uid), {
-        name: `${profile.firstName || profile.first_name || ''} ${profile.lastName || profile.last_name || ''}`.trim(),
-        email,
-        phone: profile.contactNumber || profile.contact_number || '',
-        contact: profile.contactNumber || profile.contact_number || '',
-        employee_id: profile.employee_id || '',
-        assigned_truck_id: profile.assigned_truck_id || '',
-        user_id: uid,
-        address: profile.address || '',
-        age: parseInt(profile.age) || 0,
-        id_no: profile.idNo || profile.id_no || '',
-        created_at: serverTimestamp(),
-        updated_at: serverTimestamp(),
-        deleted: false,
-      });
+    if (data.user && data.session) {
+      await supabase
+        .from('profiles')
+        .update({
+          full_name: fullName || null,
+          contact_number: profile.contactNumber || null,
+        })
+        .eq('id', data.user.id);
+      setCurrentUser(withUid(data.user));
+      await loadProfile(data.user);
     }
-
-    setUserProfile({
-      id: uid,
-      username: email,
-      first_name: profile.firstName || profile.first_name || '',
-      last_name: profile.lastName || profile.last_name || '',
-      contact_number: profile.contactNumber || profile.contact_number || '',
-      role,
-      ...profile,
-    });
-    return cred;
+    return data;
   }
 
-  function signOut() {
+  async function updateProfile(updates) {
+    if (!currentUser) throw new Error('Not signed in');
+    const { data, error } = await supabase
+      .from('profiles')
+      .update(updates)
+      .eq('id', currentUser.id)
+      .select('*')
+      .single();
+    if (error) throw new Error(error.message);
+    setUserProfile(data);
+    return data;
+  }
+
+  async function signOut() {
+    const { error } = await supabase.auth.signOut();
+    if (error) throw new Error(error.message);
+    setCurrentUser(null);
     setUserProfile(null);
-    return firebaseSignOut(auth);
   }
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      setCurrentUser(user);
-      if (user) {
-        const snap = await getDoc(doc(db, 'users', user.uid));
-        if (snap.exists()) {
-          setUserProfile({ id: snap.id, ...snap.data() });
-        } else {
-          setUserProfile(null);
+    let active = true;
+
+    supabase.auth
+      .getSession()
+      .then(async ({ data: { session }, error }) => {
+        if (!active) return;
+        if (error) console.warn('[auth] getSession:', error.message);
+        const user = session?.user ?? null;
+        setCurrentUser(withUid(user));
+        if (user) await loadProfile(user);
+        if (active) setLoading(false);
+      })
+      .catch((err) => {
+        if (active) {
+          console.warn('[auth] session error:', err.message);
+          setLoading(false);
         }
+      });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user ?? null;
+      setCurrentUser(withUid(user));
+      if (user) {
+        setTimeout(() => {
+          if (active) loadProfile(user);
+        }, 0);
       } else {
         setUserProfile(null);
       }
-      setLoading(false);
     });
-    return unsub;
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const value = {
     currentUser,
     userProfile,
-    isAdmin: userProfile?.role === 'admin' || userProfile?.role === 'bf_staff',
+    isAdmin: userProfile?.role === 'admin',
+    isStaff: userProfile?.role === 'admin' || userProfile?.role === 'operator',
     isDriver: userProfile?.role === 'driver',
-    isOperator: userProfile?.role === 'operator' || userProfile?.role === 'admin' || userProfile?.role === 'bf_staff',
+    isOperator:
+      userProfile?.role === 'operator' ||
+      userProfile?.role === 'admin' ||
+      userProfile?.role === 'driver',
     signIn,
     signUp,
     signOut,
+    updateProfile,
     loading,
   };
 

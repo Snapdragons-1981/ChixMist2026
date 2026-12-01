@@ -1,10 +1,10 @@
-import { Timestamp } from 'firebase/firestore';
-
 export function toDate(ts) {
   if (!ts) return null;
   try {
-    if (ts instanceof Timestamp) return ts.toDate();
     if (ts instanceof Date) return ts;
+    if (typeof ts === 'object' && typeof ts.toDate === 'function') {
+      return ts.toDate();
+    }
     const d = new Date(ts);
     return isNaN(d.getTime()) ? null : d;
   } catch {

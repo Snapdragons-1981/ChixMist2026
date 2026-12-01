@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,14 +6,6 @@ import {
   StyleSheet,
   RefreshControl,
 } from 'react-native';
-import {
-  collection,
-  query,
-  orderBy,
-  onSnapshot,
-  where,
-} from 'firebase/firestore';
-import { db } from '../utils/firebase';
 import { useTruck } from '../contexts/TruckContext';
 import { formatDateTime, toDate } from '../utils/helpers';
 import { COLORS, FONT, SPACING, SHADOW } from '../utils/theme';
@@ -25,29 +17,24 @@ function StatusBadge({ status }) {
     idle: { bg: COLORS.cautionBg, text: COLORS.caution },
   };
   const c = colors[status] || colors.idle;
-  const labels = { active: 'In Progress', completed: 'Completed', idle: 'Cancelled' };
+  const labels = {
+    active: 'In Progress',
+    completed: 'Completed',
+    idle: 'Cancelled',
+  };
 
   return (
     <View style={[styles.badge, { backgroundColor: c.bg }]}>
-      <Text style={[styles.badgeText, { color: c.text }]}>{labels[status] || status}</Text>
+      <Text style={[styles.badgeText, { color: c.text }]}>
+        {labels[status] || status}
+      </Text>
     </View>
   );
 }
 
 export default function TripsScreen() {
-  const { truck, truckReadings, driver } = useTruck();
-  const [trips, setTrips] = useState([]);
+  const { truck, truckReadings, driver, trips, loading, refresh } = useTruck();
   const [refreshing, setRefreshing] = useState(false);
-
-  useEffect(() => {
-    let q = query(collection(db, 'trips'), orderBy('created_at', 'desc'));
-    if (truck?.id) q = query(q, where('truck_id', '==', truck.id));
-    const unsub = onSnapshot(q, (s) =>
-      setTrips(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      (err) => console.warn('[trips] listener error:', err.code, err.message)
-    );
-    return () => unsub();
-  }, [truck?.id]);
 
   const today = new Date().toDateString();
   const todayTrips = trips.filter((t) => {
@@ -57,6 +44,7 @@ export default function TripsScreen() {
 
   const onRefresh = () => {
     setRefreshing(true);
+    refresh();
     setTimeout(() => setRefreshing(false), 1000);
   };
 
@@ -66,12 +54,13 @@ export default function TripsScreen() {
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }
     >
       <Text style={styles.headerTitle}>Trips — {plate}</Text>
       <Text style={styles.headerSub}>Driver: {driver?.name || '--'}</Text>
 
-      {/* KPI Row */}
       <View style={styles.kpiRow}>
         <View style={styles.kpiCard}>
           <Text style={styles.kpiValue}>{todayTrips.length}</Text>
@@ -99,11 +88,12 @@ export default function TripsScreen() {
         </View>
       </View>
 
-      {/* Trip List */}
       <View style={styles.tripCard}>
         <Text style={styles.tripTitle}>Trip History</Text>
         {trips.length === 0 ? (
-          <Text style={styles.emptyText}>No trips recorded</Text>
+          <Text style={styles.emptyText}>
+            {loading ? 'Loading trips...' : 'No trips recorded'}
+          </Text>
         ) : (
           trips.map((trip) => (
             <View key={trip.id} style={styles.tripItem}>
@@ -116,24 +106,32 @@ export default function TripsScreen() {
               <View style={styles.tripDetails}>
                 <View style={styles.tripDetail}>
                   <Text style={styles.tripDetailLabel}>Chickens</Text>
-                  <Text style={styles.tripDetailValue}>{trip.chicken_count || '--'}</Text>
+                  <Text style={styles.tripDetailValue}>
+                    {trip.chicken_count ?? '--'}
+                  </Text>
                 </View>
                 <View style={styles.tripDetail}>
                   <Text style={styles.tripDetailLabel}>Dep. Weight</Text>
                   <Text style={styles.tripDetailValue}>
-                    {trip.departure_weight ? `${trip.departure_weight} kg` : '--'}
+                    {trip.departure_weight != null
+                      ? `${trip.departure_weight} kg`
+                      : '--'}
                   </Text>
                 </View>
                 <View style={styles.tripDetail}>
                   <Text style={styles.tripDetailLabel}>Arr. Weight</Text>
                   <Text style={styles.tripDetailValue}>
-                    {trip.arrival_weight ? `${trip.arrival_weight} kg` : '--'}
+                    {trip.arrival_weight != null
+                      ? `${trip.arrival_weight} kg`
+                      : '--'}
                   </Text>
                 </View>
               </View>
               <Text style={styles.tripTime}>
                 {formatDateTime(trip.start_time)}
-                {trip.end_time ? ` — ${formatDateTime(trip.end_time)}` : ''}
+                {trip.end_time
+                  ? ` — ${formatDateTime(trip.end_time)}`
+                  : ''}
               </Text>
             </View>
           ))

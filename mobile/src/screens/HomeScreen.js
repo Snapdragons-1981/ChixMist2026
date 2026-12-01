@@ -5,9 +5,10 @@ import {
   ScrollView,
   StyleSheet,
   RefreshControl,
+  TouchableOpacity,
 } from 'react-native';
 import { useTruck } from '../contexts/TruckContext';
-import { classifyTHI, getTHIColor, getTHIBgColor } from '../utils/thi';
+import { classifyTHI, classifyTruck, getTHIColor, getTHIBgColor, THI_CAUTION_MIN } from '../utils/thi';
 import { timeAgo } from '../utils/helpers';
 import { COLORS, FONT, SPACING, SHADOW } from '../utils/theme';
 
@@ -55,16 +56,18 @@ function ZoneRow({ zone }) {
 }
 
 export default function HomeScreen() {
-  const { truck, driver, zones, avgTHI, avgTemp, avgHum, truckReadings } = useTruck();
+  const { truck, trucks, selectedTruckId, setSelectedTruckId, driver, zones, avgTHI, avgTemp, avgHum, refresh } = useTruck();
   const [refreshing, setRefreshing] = React.useState(false);
 
   const onRefresh = React.useCallback(() => {
     setRefreshing(true);
+    refresh();
     setTimeout(() => setRefreshing(false), 1000);
-  }, []);
+  }, [refresh]);
 
-  const plate = truck?.plate_number || truck?.id || '--';
-  const statusCls = classifyTHI(avgTHI);
+  const plate = truck?.plate_number || truck?.code || truck?.id || '--';
+  const hotZones = zones.filter((z) => z.THI >= THI_CAUTION_MIN).length;
+  const statusCls = classifyTruck(hotZones);
   const borderColor =
     statusCls === 'extreme'
       ? COLORS.extreme
@@ -95,11 +98,33 @@ export default function HomeScreen() {
         <View>
           <Text style={styles.plate}>{plate}</Text>
           <Text style={styles.driverName}>
-            Driver: {driver?.name || '--'} · {zones.length}/4 zones reporting
+            Driver: {driver?.name || '--'} - {zones.length}/{truck?.zones || 4} zones reporting
           </Text>
         </View>
         <View style={[styles.statusDot, { backgroundColor: borderColor }]} />
       </View>
+
+      {trucks.length > 1 && (
+        <View style={styles.truckPicker}>
+          <Text style={styles.truckPickerLabel}>Truck</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {trucks.map((t) => {
+              const active = t.id === selectedTruckId;
+              return (
+                <TouchableOpacity
+                  key={t.id}
+                  style={[styles.truckChip, active && styles.truckChipActive]}
+                  onPress={() => setSelectedTruckId(t.id)}
+                >
+                  <Text style={[styles.truckChipText, active && styles.truckChipTextActive]}>
+                    {t.code || t.plate_number || t.id}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
 
       {/* KPI Cards */}
       <View style={styles.kpiGrid}>
@@ -107,7 +132,7 @@ export default function HomeScreen() {
           icon="🌡️"
           label="THI"
           value={avgTHI > 0 ? Math.round(avgTHI) : '--'}
-          sub={avgTHI > 0 ? `${statusCls.charAt(0).toUpperCase() + statusCls.slice(1)} Stress` : 'No data'}
+          sub={zones.length > 0 ? `${statusCls.charAt(0).toUpperCase() + statusCls.slice(1)} · ${hotZones} hot zone(s)` : 'No data'}
           borderColor={borderColor}
         />
         <KPICard
@@ -130,15 +155,15 @@ export default function HomeScreen() {
         <View style={styles.legendItems}>
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: COLORS.optimal }]} />
-            <Text style={styles.legendText}>Optimal (&lt; 26)</Text>
+            <Text style={styles.legendText}>Optimal (0 hot)</Text>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: COLORS.caution }]} />
-            <Text style={styles.legendText}>Caution (26-29)</Text>
+            <Text style={styles.legendText}>Caution (1 hot)</Text>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: COLORS.extreme }]} />
-            <Text style={styles.legendText}>Extreme (&gt; 29)</Text>
+            <Text style={styles.legendText}>Extreme (2 hot)</Text>
           </View>
         </View>
       </View>
@@ -214,6 +239,37 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
+  },
+  truckPicker: {
+    marginBottom: SPACING.lg,
+  },
+  truckPickerLabel: {
+    fontSize: FONT.xs,
+    color: COLORS.textMuted,
+    marginBottom: SPACING.xs,
+    fontWeight: FONT.semi,
+    textTransform: 'uppercase',
+  },
+  truckChip: {
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.card,
+    marginRight: SPACING.sm,
+  },
+  truckChipActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  truckChipText: {
+    color: COLORS.textSecondary,
+    fontSize: FONT.xs,
+    fontWeight: FONT.semi,
+  },
+  truckChipTextActive: {
+    color: COLORS.white,
   },
   kpiGrid: {
     gap: SPACING.md,

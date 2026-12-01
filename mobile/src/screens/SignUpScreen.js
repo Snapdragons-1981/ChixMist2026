@@ -39,12 +39,18 @@ export default function SignUpScreen({ navigation }) {
     }
     setLoading(true);
     try {
-      await signUp(email, password, {
+      const data = await signUp(email, password, {
         firstName,
         lastName,
         contactNumber: phone,
-        role: 'operator',
       });
+      if (!data.session) {
+        Alert.alert(
+          'Confirm your email',
+          'Your account was created. Check your email for the confirmation link, then sign in.',
+          [{ text: 'OK', onPress: () => navigation.navigate('Login') }]
+        );
+      }
     } catch (err) {
       Alert.alert('Sign Up Failed', err.message || 'Could not create account.');
     }
@@ -68,7 +74,7 @@ export default function SignUpScreen({ navigation }) {
             <Text style={styles.backText}>← Back</Text>
           </TouchableOpacity>
           <Text style={styles.title}>Create Account</Text>
-          <Text style={styles.subtitle}>Register as ChixMist Operator</Text>
+          <Text style={styles.subtitle}>Register as ChixMist Driver</Text>
         </View>
 
         <View style={styles.form}>
