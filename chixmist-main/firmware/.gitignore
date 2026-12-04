@@ -1,0 +1,5 @@
+.pio/
+.vscode/
+
+# Device key (see src/main/config.h)
+src/main/secrets.h

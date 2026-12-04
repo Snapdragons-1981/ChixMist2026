@@ -35,3 +35,17 @@ mobile/android/
 # OS / editor
 .DS_Store
 Thumbs.db
+
+# Main web (Next.js)
+chixmist-main/web/.next/
+chixmist-main/web/.vercel/
+chixmist-main/web/node_modules/
+chixmist-main/web/.env.local
+chixmist-main/web/.env*
+!chixmist-main/web/.env.example
+chixmist-main/web/tsconfig.tsbuildinfo
+
+# Main firmware (PlatformIO)
+chixmist-main/firmware/.pio/
+chixmist-main/firmware/.vscode/
+chixmist-main/firmware/src/main/secrets.h
